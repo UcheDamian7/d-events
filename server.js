@@ -1,2182 +1,324 @@
-const express = require("express");
-const path = require("path");
-const dotenv = require("dotenv");
-const bcrypt = require("bcryptjs");
-const session = require("express-session");
-const Database = require("better-sqlite3");
-const crypto = require("crypto");
-const { OAuth2Client } = require("google-auth-library");
+const express = require('express');
+const path = require('path');
+const dotenv = require('dotenv');
+const bcrypt = require('bcryptjs');
+const session = require('express-session');
+const connectPgSimple = require('connect-pg-simple');
+const { Pool, types } = require('pg');
+const crypto = require('crypto');
+const { OAuth2Client } = require('google-auth-library');
 
 dotenv.config();
 
 const app = express();
 const PORT = process.env.PORT || 3000;
-// GOOGLE OAUTH CONFIGURATION
+const isProduction = process.env.NODE_ENV === 'production';
+
+if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is missing. Add your Supabase PostgreSQL connection string.');
+if (!process.env.SESSION_SECRET) throw new Error('SESSION_SECRET is missing. Add it to your environment variables.');
+
+// PostgreSQL BIGINT identifiers are safely represented as JS numbers for this app.
+types.setTypeParser(20, value => Number(value));
+const pool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+  ssl: process.env.DATABASE_URL.includes('localhost') ? false : { rejectUnauthorized: false },
+  max: isProduction ? 5 : 10,
+  idleTimeoutMillis: 30000,
+  connectionTimeoutMillis: 10000,
+  allowExitOnIdle: !isProduction
+});
+pool.on('error', err => console.error('Unexpected PostgreSQL pool error:', err));
 
 const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID;
 const GOOGLE_CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET;
+const GOOGLE_REDIRECT_URI = process.env.GOOGLE_REDIRECT_URI || `http://localhost:${PORT}/auth/google/callback`;
+const googleOAuthClient = new OAuth2Client(GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REDIRECT_URI);
+const PgSession = connectPgSimple(session);
 
-const GOOGLE_REDIRECT_URI =
-    process.env.GOOGLE_REDIRECT_URI ||
-    `http://localhost:${PORT}/auth/google/callback`;
-
-const googleOAuthClient = new OAuth2Client(
-    GOOGLE_CLIENT_ID,
-    GOOGLE_CLIENT_SECRET,
-    GOOGLE_REDIRECT_URI
-);
-
-// =====================================
-// DATABASE SETUP
-// =====================================
-
-const db = new Database(path.join(__dirname, "d-events.db"));
-
-db.pragma("journal_mode = WAL");
-db.pragma("foreign_keys = ON");
-
-// USERS TABLE
-db.exec(`
-    CREATE TABLE IF NOT EXISTS users (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        name TEXT NOT NULL,
-        email TEXT NOT NULL UNIQUE,
-        password TEXT NOT NULL,
-        created_at TEXT DEFAULT CURRENT_TIMESTAMP
-    )
-`);
-// GOOGLE ACCOUNT SUPPORT
-
-const userColumns = db.prepare(
-    "PRAGMA table_info(users)"
-).all();
-
-if (!userColumns.some(column => column.name === "google_id")) {
-    db.exec(`
-        ALTER TABLE users
-        ADD COLUMN google_id TEXT
-    `);
-}
-
-db.exec(`
-    CREATE UNIQUE INDEX IF NOT EXISTS idx_users_google_id
-    ON users(google_id)
-    WHERE google_id IS NOT NULL
-`);
-
-// EVENTS TABLE
-db.exec(`
-    CREATE TABLE IF NOT EXISTS events (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        organizer_id INTEGER NOT NULL,
-        name TEXT NOT NULL,
-        category TEXT NOT NULL,
-        description TEXT NOT NULL,
-        date TEXT NOT NULL,
-        time TEXT,
-        location TEXT NOT NULL,
-        price REAL NOT NULL,
-        quantity INTEGER NOT NULL,
-        image TEXT NOT NULL,
-        created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-
-        FOREIGN KEY (organizer_id)
-        REFERENCES users(id)
-        ON DELETE CASCADE
-    )
-`);
-// =====================================
-// ADMIN ROLE SETUP
-// =====================================
-
-// Add role column to existing users if it does not exist
-const adminUserColumns = db.prepare("PRAGMA table_info(users)").all();
-
-if (!adminUserColumns.some(column => column.name === "role")) {
-    db.exec(`
-        ALTER TABLE users
-        ADD COLUMN role TEXT NOT NULL DEFAULT 'user'
-    `);
-}
-// ADD ACCOUNT STATUS COLUMN
-
-const accountStatusColumn = db.prepare("PRAGMA table_info(users)").all();
-
-if (!accountStatusColumn.some(column => column.name === "account_status")) {
-    db.exec(`
-        ALTER TABLE users
-        ADD COLUMN account_status TEXT NOT NULL DEFAULT 'active'
-    `);
-}
-// Promote the configured administrator account
-const adminEmail = (process.env.ADMIN_EMAIL || "").trim().toLowerCase();
-
-if (adminEmail) {
-    db.prepare(`
-        UPDATE users
-        SET role = 'admin'
-        WHERE LOWER(email) = ?
-    `).run(adminEmail);
-}
-
-// BOOKINGS TABLE
-db.exec(`
-    CREATE TABLE IF NOT EXISTS bookings (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        booking_reference TEXT UNIQUE NOT NULL,
-        event_id INTEGER NOT NULL,
-        user_id INTEGER NOT NULL,
-        quantity INTEGER NOT NULL CHECK(quantity > 0),
-        unit_price REAL NOT NULL,
-        total_amount REAL NOT NULL,
-
-        payment_status TEXT NOT NULL DEFAULT 'pending'
-            CHECK(payment_status IN (
-                'pending',
-                'paid',
-                'failed',
-                'cancelled'
-            )),
-
-        payment_reference TEXT UNIQUE,
-
-        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-        paid_at DATETIME,
-
-        FOREIGN KEY (event_id)
-        REFERENCES events(id)
-        ON DELETE RESTRICT,
-
-        FOREIGN KEY (user_id)
-        REFERENCES users(id)
-        ON DELETE RESTRICT
-    )
-`);
-
-db.exec(`
-    CREATE INDEX IF NOT EXISTS idx_bookings_event
-    ON bookings(event_id);
-
-    CREATE INDEX IF NOT EXISTS idx_bookings_user
-    ON bookings(user_id);
-`);
-
-
-// =====================================
-// MIDDLEWARE
-// =====================================
-
-app.use(express.json({ limit: "2mb" }));
+app.set('trust proxy', 1);
+app.use(express.json({ limit: '2mb' }));
 app.use(express.urlencoded({ extended: true }));
+app.use(session({
+  store: new PgSession({ pool, tableName: 'user_sessions', createTableIfMissing: true, pruneSessionInterval: 15 * 60 }),
+  name: 'dEventsSession',
+  secret: process.env.SESSION_SECRET,
+  resave: false,
+  saveUninitialized: false,
+  cookie: { httpOnly: true, secure: isProduction, sameSite: 'lax', maxAge: 24 * 60 * 60 * 1000 }
+}));
+app.use(express.static(path.join(__dirname, 'public')));
 
-if (!process.env.SESSION_SECRET) {
-    throw new Error(
-        "SESSION_SECRET is missing. Add it to your .env file."
-    );
+const asyncRoute = handler => (req, res, next) => Promise.resolve(handler(req, res, next)).catch(next);
+const requireLogin = (req, res, next) => {
+  if (!req.session.user) return res.status(401).json({ success: false, message: 'Please log in to continue.' });
+  next();
+};
+const requireAdmin = asyncRoute(async (req, res, next) => {
+  if (!req.session.user) return res.status(401).json({ success: false, message: 'Please log in to continue.' });
+  const result = await pool.query('SELECT role, account_status FROM users WHERE id = $1', [req.session.user.id]);
+  if (!result.rows[0] || result.rows[0].role !== 'admin' || result.rows[0].account_status === 'suspended') {
+    return res.status(403).json({ success: false, message: 'Access denied. Administrator privileges required.' });
+  }
+  next();
+});
+function createUserSession(req, user) {
+  return new Promise((resolve, reject) => req.session.regenerate(err => {
+    if (err) return reject(err);
+    req.session.user = { id: Number(user.id), name: user.name, email: user.email };
+    req.session.save(saveErr => saveErr ? reject(saveErr) : resolve());
+  }));
+}
+function getPaystackSecretKey() {
+  const key = process.env.PAYSTACK_SECRET_KEY;
+  if (!key || !/^sk_(test|live)_/.test(key)) throw new Error('A valid Paystack secret key is missing from environment variables.');
+  return key;
+}
+function bookingRef() { return `DE-${Date.now()}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`; }
+async function withTransaction(work) {
+  const client = await pool.connect();
+  try { await client.query('BEGIN'); const value = await work(client); await client.query('COMMIT'); return value; }
+  catch (err) { await client.query('ROLLBACK'); throw err; }
+  finally { client.release(); }
 }
 
-app.use(session({
-    name: "dEventsSession",
-    secret: process.env.SESSION_SECRET,
-    resave: false,
-    saveUninitialized: false,
+// Keep the configured administrator role synchronized with ADMIN_EMAIL.
+(async () => {
+  const adminEmail = (process.env.ADMIN_EMAIL || '').trim().toLowerCase();
+  if (adminEmail) await pool.query("UPDATE users SET role = 'admin' WHERE LOWER(email) = $1", [adminEmail]);
+})().catch(err => console.error('Admin account setup error:', err.message));
 
-    cookie: {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: "lax",
-        maxAge: 24 * 60 * 60 * 1000
+app.get('/api/status', (req, res) => res.json({ success: true, message: 'D Events server is running successfully!' }));
+app.get('/api/admin/check', requireAdmin, (req, res) => res.json({ success: true, message: 'Administrator access verified!' }));
+
+// Google OAuth
+app.get('/auth/google', (req, res) => {
+  if (!GOOGLE_CLIENT_ID || !GOOGLE_CLIENT_SECRET) return res.status(500).send('Google login is not configured.');
+  const state = crypto.randomBytes(32).toString('hex');
+  req.session.googleOAuthState = state;
+  req.session.save(err => {
+    if (err) return res.status(500).send('Unable to start Google login.');
+    res.redirect(googleOAuthClient.generateAuthUrl({ access_type: 'online', scope: ['openid', 'email', 'profile'], state, prompt: 'select_account' }));
+  });
+});
+app.get('/auth/google/callback', asyncRoute(async (req, res) => {
+  const { code, state, error } = req.query;
+  if (error) return res.redirect('/index.html?google_login=cancelled');
+  if (!code || !state || !req.session.googleOAuthState || state !== req.session.googleOAuthState) return res.status(400).send('Invalid Google login request.');
+  delete req.session.googleOAuthState;
+  const { tokens } = await googleOAuthClient.getToken(code);
+  if (!tokens.id_token) return res.status(400).send('Google did not return a valid ID token.');
+  const ticket = await googleOAuthClient.verifyIdToken({ idToken: tokens.id_token, audience: GOOGLE_CLIENT_ID });
+  const g = ticket.getPayload();
+  if (!g || !g.sub || !g.email || g.email_verified !== true) return res.status(400).send('Google account verification failed.');
+  const googleId = g.sub, email = g.email.toLowerCase(), name = g.name || g.email.split('@')[0];
+  let result = await pool.query('SELECT * FROM users WHERE google_id = $1', [googleId]);
+  let user = result.rows[0];
+  if (!user) {
+    result = await pool.query('SELECT * FROM users WHERE email = $1', [email]);
+    const existing = result.rows[0];
+    if (existing) {
+      if (existing.google_id && existing.google_id !== googleId) return res.status(409).send('This account is already linked to another Google account.');
+      await pool.query('UPDATE users SET google_id = $1 WHERE id = $2', [googleId, existing.id]);
+      user = { ...existing, google_id: googleId };
+    } else {
+      const randomPassword = await bcrypt.hash(crypto.randomBytes(48).toString('hex'), 12);
+      const inserted = await pool.query('INSERT INTO users (name,email,password,google_id) VALUES ($1,$2,$3,$4) RETURNING *', [name,email,randomPassword,googleId]);
+      user = inserted.rows[0];
     }
+  }
+  if (user.account_status === 'suspended') return res.redirect('/index.html?google_login=suspended');
+  await createUserSession(req, user);
+  res.redirect('/index.html');
 }));
 
-// Serve frontend files
-app.use(express.static(path.join(__dirname, "public")));
+// Authentication
+app.post('/api/register', asyncRoute(async (req, res) => {
+  const { name, email, password } = req.body;
+  if (!name || !email || !password) return res.status(400).json({ success:false, message:'Please fill in all required fields.' });
+  const cleanName = String(name).trim(), cleanEmail = String(email).trim().toLowerCase();
+  if (cleanName.length < 2 || cleanName.length > 80) return res.status(400).json({ success:false, message:'Your name must be between 2 and 80 characters.' });
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) return res.status(400).json({ success:false, message:'Please enter a valid email address.' });
+  if (typeof password !== 'string' || password.length < 8 || password.length > 72) return res.status(400).json({ success:false, message:'Your password must be between 8 and 72 characters.' });
+  const exists = await pool.query('SELECT id FROM users WHERE email = $1', [cleanEmail]);
+  if (exists.rowCount) return res.status(409).json({ success:false, message:'An account with this email already exists.' });
+  const hash = await bcrypt.hash(password, 12);
+  const inserted = await pool.query('INSERT INTO users (name,email,password) VALUES ($1,$2,$3) RETURNING id,name,email', [cleanName,cleanEmail,hash]);
+  const user = inserted.rows[0]; await createUserSession(req,user);
+  res.status(201).json({ success:true, message:'Your account has been created successfully!', user });
+}));
+app.post('/api/login', asyncRoute(async (req,res) => {
+  const { email,password } = req.body;
+  if (!email || !password) return res.status(400).json({ success:false,message:'Please enter your email and password.' });
+  const result = await pool.query('SELECT * FROM users WHERE email = $1',[String(email).trim().toLowerCase()]);
+  const user = result.rows[0];
+  if (!user || !(await bcrypt.compare(password,user.password))) return res.status(401).json({ success:false,message:'Invalid email or password.' });
+  if (user.account_status === 'suspended') return res.status(403).json({ success:false,message:'Your account has been suspended. Please contact the administrator.' });
+  const loggedInUser = { id:user.id,name:user.name,email:user.email }; await createUserSession(req,loggedInUser);
+  res.json({ success:true,message:'Login successful!',user:loggedInUser });
+}));
+app.get('/api/me',(req,res) => req.session.user ? res.json({success:true,user:req.session.user}) : res.status(401).json({success:false,message:'You are not logged in.'}));
+app.post('/api/logout',(req,res) => req.session.destroy(err => {
+  if (err) return res.status(500).json({success:false,message:'Unable to log out.'});
+  res.clearCookie('dEventsSession',{ httpOnly:true, secure:isProduction, sameSite:'lax' });
+  res.json({success:true,message:'You have logged out successfully.'});
+}));
 
-// ==========================================
-// GOOGLE LOGIN
-// ==========================================
+// Admin overview and activity
+app.get('/api/admin/overview',requireAdmin,asyncRoute(async(req,res)=>{
+  const [u,e,b,r] = await Promise.all([
+    pool.query('SELECT COUNT(*)::int AS total FROM users'),pool.query('SELECT COUNT(*)::int AS total FROM events'),
+    pool.query('SELECT COUNT(*)::int AS total FROM bookings'),pool.query("SELECT COALESCE(SUM(total_amount),0) AS total FROM bookings WHERE payment_status='paid'")
+  ]);
+  res.json({success:true,statistics:{totalUsers:u.rows[0].total,totalEvents:e.rows[0].total,totalBookings:b.rows[0].total,totalRevenue:Number(r.rows[0].total)}});
+}));
+app.get('/api/admin/activity',requireAdmin,asyncRoute(async(req,res)=>{
+  const q = `SELECT * FROM (
+    SELECT 'registration' AS activity_type,'New user registration' AS activity,name AS person,email AS details,created_at AS activity_date,'Completed' AS status FROM users
+    UNION ALL SELECT 'event','New event published',u.name,e.name,e.created_at,'Published' FROM events e LEFT JOIN users u ON u.id=e.organizer_id
+    UNION ALL SELECT 'booking','Ticket booking',u.name,e.name,b.created_at,UPPER(b.payment_status) FROM bookings b LEFT JOIN users u ON u.id=b.user_id LEFT JOIN events e ON e.id=b.event_id
+    UNION ALL SELECT 'payment','Payment received',u.name,e.name,b.paid_at,'Successful' FROM bookings b LEFT JOIN users u ON u.id=b.user_id LEFT JOIN events e ON e.id=b.event_id WHERE b.payment_status='paid' AND b.paid_at IS NOT NULL
+  ) a ORDER BY activity_date DESC NULLS LAST LIMIT 15`;
+  const result=await pool.query(q); res.json({success:true,activities:result.rows});
+}));
+app.get('/api/admin/users',requireAdmin,asyncRoute(async(req,res)=>{
+  const s=`%${String(req.query.search||'').trim()}%`;
+  const r=await pool.query(`SELECT u.id,u.name,u.email,u.role,u.account_status,u.created_at,COUNT(b.id)::int AS total_bookings FROM users u LEFT JOIN bookings b ON b.user_id=u.id WHERE u.name ILIKE $1 OR u.email ILIKE $1 GROUP BY u.id ORDER BY u.created_at DESC`,[s]);
+  res.json({success:true,users:r.rows});
+}));
+app.get('/api/admin/users/:id',requireAdmin,asyncRoute(async(req,res)=>{
+  const id=Number(req.params.id); if(!Number.isInteger(id)||id<=0)return res.status(400).json({success:false,message:'Invalid user ID.'});
+  const u=await pool.query('SELECT id,name,email,role,account_status,created_at FROM users WHERE id=$1',[id]); if(!u.rowCount)return res.status(404).json({success:false,message:'User not found.'});
+  const b=await pool.query(`SELECT b.id,b.booking_reference,b.quantity,b.unit_price,b.total_amount,b.payment_status,b.created_at,b.paid_at,e.name AS event_name FROM bookings b LEFT JOIN events e ON e.id=b.event_id WHERE b.user_id=$1 ORDER BY b.created_at DESC`,[id]);
+  res.json({success:true,user:u.rows[0],bookings:b.rows,totalBookings:b.rowCount});
+}));
+app.patch('/api/admin/users/:id/status',requireAdmin,asyncRoute(async(req,res)=>{
+  const id=Number(req.params.id), status=req.body.account_status;
+  if(!Number.isInteger(id)||id<=0)return res.status(400).json({success:false,message:'Invalid user ID.'});
+  if(!['active','suspended'].includes(status))return res.status(400).json({success:false,message:'Invalid account status.'});
+  const u=await pool.query('SELECT id,role FROM users WHERE id=$1',[id]); if(!u.rowCount)return res.status(404).json({success:false,message:'User not found.'});
+  if(u.rows[0].role==='admin')return res.status(403).json({success:false,message:'Administrator accounts cannot be suspended.'});
+  await pool.query('UPDATE users SET account_status=$1 WHERE id=$2',[status,id]); res.json({success:true,message:`Account ${status} successfully.`});
+}));
+app.get('/api/admin/events',requireAdmin,asyncRoute(async(req,res)=>{
+  const s=`%${String(req.query.search||'').trim()}%`;
+  const r=await pool.query(`SELECT e.id,e.name,e.category,e.date,e.time,e.location,e.price,e.quantity,e.created_at,u.name AS organizer_name,COALESCE(SUM(CASE WHEN b.payment_status='paid' THEN b.quantity ELSE 0 END),0)::int AS tickets_sold FROM events e LEFT JOIN users u ON u.id=e.organizer_id LEFT JOIN bookings b ON b.event_id=e.id WHERE e.name ILIKE $1 OR u.name ILIKE $1 GROUP BY e.id,u.name ORDER BY e.created_at DESC`,[s]);
+  res.json({success:true,events:r.rows});
+}));
+async function adminDeleteEvent(id){return withTransaction(async c=>{
+  const e=await c.query('SELECT id,name FROM events WHERE id=$1 FOR UPDATE',[id]); if(!e.rowCount)return {missing:true};
+  const paid=await c.query("SELECT COUNT(*)::int AS total FROM bookings WHERE event_id=$1 AND payment_status='paid'",[id]); if(paid.rows[0].total>0)return {paid:true};
+  await c.query('DELETE FROM bookings WHERE event_id=$1',[id]); await c.query('DELETE FROM events WHERE id=$1',[id]); return {name:e.rows[0].name};
+});}
+app.delete('/api/admin/events/:id',requireAdmin,asyncRoute(async(req,res)=>{
+  const id=Number(req.params.id); if(!Number.isInteger(id)||id<=0)return res.status(400).json({success:false,message:'Invalid event ID.'});
+  const out=await adminDeleteEvent(id); if(out.missing)return res.status(404).json({success:false,message:'Event not found.'}); if(out.paid)return res.status(409).json({success:false,message:'This event has paid bookings and cannot be permanently deleted. Consider suspending it instead.'});
+  res.json({success:true,message:`"${out.name}" has been deleted successfully.`});
+}));
+app.get('/api/admin/bookings',requireAdmin,asyncRoute(async(req,res)=>{
+  const s=`%${String(req.query.search||'').trim()}%`;
+  const r=await pool.query(`SELECT b.id,b.booking_reference,b.quantity,b.unit_price,b.total_amount,b.payment_status,b.payment_reference,b.created_at,b.paid_at,u.name AS buyer_name,u.email AS buyer_email,e.name AS event_name FROM bookings b LEFT JOIN users u ON u.id=b.user_id LEFT JOIN events e ON e.id=b.event_id WHERE b.booking_reference ILIKE $1 OR u.name ILIKE $1 OR u.email ILIKE $1 OR e.name ILIKE $1 ORDER BY b.created_at DESC`,[s]);res.json({success:true,bookings:r.rows});
+}));
+app.get('/api/admin/payments',requireAdmin,asyncRoute(async(req,res)=>{
+  const s=`%${String(req.query.search||'').trim()}%`;
+  const r=await pool.query(`SELECT b.id,b.booking_reference,b.payment_reference,b.total_amount,b.payment_status,b.created_at,b.paid_at,u.name AS buyer_name,u.email AS buyer_email,e.name AS event_name FROM bookings b LEFT JOIN users u ON u.id=b.user_id LEFT JOIN events e ON e.id=b.event_id WHERE b.booking_reference ILIKE $1 OR COALESCE(b.payment_reference,'') ILIKE $1 OR u.name ILIKE $1 OR u.email ILIKE $1 OR e.name ILIKE $1 ORDER BY b.created_at DESC`,[s]);res.json({success:true,payments:r.rows});
+}));
+app.get('/api/admin/analytics',requireAdmin,asyncRoute(async(req,res)=>{
+  const overall=await pool.query("SELECT COALESCE(SUM(total_amount),0) AS total_revenue,COALESCE(SUM(quantity),0)::int AS tickets_sold,COUNT(id)::int AS completed_bookings FROM bookings WHERE payment_status='paid'");
+  const monthly=await pool.query(`SELECT TO_CHAR(paid_at::timestamp,'YYYY-MM') AS month,COALESCE(SUM(total_amount),0) AS revenue,COALESCE(SUM(quantity),0)::int AS tickets_sold FROM bookings WHERE payment_status='paid' AND paid_at IS NOT NULL AND paid_at::timestamp >= date_trunc('month',CURRENT_DATE)-INTERVAL '5 months' GROUP BY TO_CHAR(paid_at::timestamp,'YYYY-MM') ORDER BY month ASC`);
+  const top=await pool.query(`SELECT e.id,e.name,e.category,COALESCE(SUM(b.quantity),0)::int AS tickets_sold,COALESCE(SUM(b.total_amount),0) AS revenue FROM events e LEFT JOIN bookings b ON b.event_id=e.id AND b.payment_status='paid' GROUP BY e.id ORDER BY revenue DESC,tickets_sold DESC LIMIT 10`);
+  const o=overall.rows[0];res.json({success:true,analytics:{totalRevenue:Number(o.total_revenue),ticketsSold:o.tickets_sold,completedBookings:o.completed_bookings,monthlyRevenue:monthly.rows,topEvents:top.rows}});
+}));
 
-app.get("/auth/google", (req, res) => {
-    if (!GOOGLE_CLIENT_ID || !GOOGLE_CLIENT_SECRET) {
-        return res.status(500).send("Google login is not configured.");
-    }
+// Events
+app.post('/api/events',requireLogin,asyncRoute(async(req,res)=>{
+  const {name,category,description,date,time,location,price,quantity,image}=req.body;
+  if(!name||!category||!description||!date||!location||price===undefined||quantity===undefined||!image)return res.status(400).json({success:false,message:'Please complete all event information.'});
+  const p=Number(price),q=Number(quantity); if(!Number.isFinite(p)||p<0||!Number.isInteger(q)||q<1)return res.status(400).json({success:false,message:'Please enter a valid ticket price and quantity.'});
+  if(typeof image!=='string'||!image.startsWith('data:image/'))return res.status(400).json({success:false,message:'Please provide a valid event image.'});
+  const r=await pool.query(`INSERT INTO events(organizer_id,name,category,description,date,time,location,price,quantity,image) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id`,[req.session.user.id,name.trim(),category,description.trim(),date,time||'',location.trim(),p,q,image]);
+  res.status(201).json({success:true,message:'Your event has been published successfully!',eventId:r.rows[0].id});
+}));
+app.get('/api/events',asyncRoute(async(req,res)=>{const r=await pool.query('SELECT * FROM events ORDER BY created_at DESC');res.json({success:true,events:r.rows});}));
+app.get('/api/my-events',requireLogin,asyncRoute(async(req,res)=>{const r=await pool.query('SELECT * FROM events WHERE organizer_id=$1 ORDER BY created_at DESC',[req.session.user.id]);res.json({success:true,events:r.rows});}));
+app.put('/api/events/:id',requireLogin,asyncRoute(async(req,res)=>{
+  const id=Number(req.params.id),{name,category,description,date,time,location,price,quantity,image}=req.body;
+  if(!Number.isInteger(id)||id<=0)return res.status(400).json({success:false,message:'Invalid event ID.'});
+  if(!name||!category||!description||!date||!location||price===undefined||quantity===undefined)return res.status(400).json({success:false,message:'Please complete all required event information.'});
+  const found=await pool.query('SELECT * FROM events WHERE id=$1 AND organizer_id=$2',[id,req.session.user.id]);if(!found.rowCount)return res.status(404).json({success:false,message:'Event not found or you do not have permission to edit it.'});
+  const p=Number(price),q=Number(quantity),img=image||found.rows[0].image;if(!Number.isFinite(p)||p<0||!Number.isInteger(q)||q<0)return res.status(400).json({success:false,message:'Please enter a valid ticket price and quantity.'});
+  if(typeof img!=='string'||!img.startsWith('data:image/'))return res.status(400).json({success:false,message:'Please provide a valid event image.'});
+  await pool.query(`UPDATE events SET name=$1,category=$2,description=$3,date=$4,time=$5,location=$6,price=$7,quantity=$8,image=$9 WHERE id=$10 AND organizer_id=$11`,[name.trim(),category,description.trim(),date,time||'',location.trim(),p,q,img,id,req.session.user.id]);
+  res.json({success:true,message:'Your event has been updated successfully!'});
+}));
+app.delete('/api/events/:id',requireLogin,asyncRoute(async(req,res)=>{
+  const id=Number(req.params.id);if(!Number.isInteger(id)||id<=0)return res.status(400).json({success:false,message:'Invalid event ID.'});
+  const result=await withTransaction(async c=>{
+    const e=await c.query('SELECT * FROM events WHERE id=$1 AND organizer_id=$2 FOR UPDATE',[id,req.session.user.id]);if(!e.rowCount)return {missing:true};
+    const paid=await c.query("SELECT COUNT(*)::int AS total FROM bookings WHERE event_id=$1 AND payment_status='paid'",[id]);if(paid.rows[0].total)return {paid:true};
+    await c.query('DELETE FROM bookings WHERE event_id=$1',[id]);await c.query('DELETE FROM events WHERE id=$1 AND organizer_id=$2',[id,req.session.user.id]);return {ok:true};
+  });
+  if(result.missing)return res.status(404).json({success:false,message:'Event not found or you do not have permission to delete it.'});if(result.paid)return res.status(409).json({success:false,message:'This event has paid bookings and cannot be deleted.'});res.json({success:true,message:'Your event has been deleted successfully!'});
+}));
 
-    const state = crypto.randomBytes(32).toString("hex");
+// Ticket bookings
+app.post('/api/bookings',requireLogin,asyncRoute(async(req,res)=>{
+  const eventId=Number(req.body.eventId),quantity=Number(req.body.quantity);
+  if(!Number.isInteger(eventId)||eventId<=0||!Number.isInteger(quantity)||quantity<=0)return res.status(400).json({success:false,message:'Please provide a valid event and ticket quantity.'});
+  const ref=bookingRef();
+  const booking=await withTransaction(async c=>{
+    const e=await c.query('SELECT * FROM events WHERE id=$1 FOR UPDATE',[eventId]);if(!e.rowCount)return {notFound:true};
+    const event=e.rows[0];if(quantity>event.quantity)return {unavailable:true};
+    const price=Number(event.price),total=price*quantity;if(!Number.isFinite(price)||price<0||!Number.isFinite(total))return {invalid:true};
+    const status=total===0?'paid':'pending';
+    const b=await c.query(`INSERT INTO bookings(booking_reference,event_id,user_id,quantity,unit_price,total_amount,payment_status,paid_at) VALUES($1,$2,$3,$4,$5,$6,$7,CASE WHEN $7='paid' THEN CURRENT_TIMESTAMP::text ELSE NULL END) RETURNING id`,[ref,eventId,req.session.user.id,quantity,price,total,status]);
+    if(status==='paid')await c.query('UPDATE events SET quantity=quantity-$1 WHERE id=$2',[quantity,eventId]);
+    return {id:b.rows[0].id,price,total,status};
+  });
+  if(booking.notFound)return res.status(404).json({success:false,message:'Event not found.'});if(booking.unavailable)return res.status(409).json({success:false,message:'Not enough tickets are available.'});if(booking.invalid)return res.status(400).json({success:false,message:'This event has an invalid ticket price.'});
+  res.status(201).json({success:true,message:booking.status==='paid'?'Your free ticket booking has been confirmed!':'Booking created successfully. Payment is pending.',booking:{id:booking.id,bookingReference:ref,eventId,quantity,unitPrice:booking.price,totalAmount:booking.total,paymentStatus:booking.status}});
+}));
+app.get('/api/my-bookings',requireLogin,asyncRoute(async(req,res)=>{
+  const r=await pool.query(`SELECT b.*,e.name AS event_name,e.category AS event_category,e.description AS event_description,e.date AS event_date,e.time AS event_time,e.location AS event_location,e.image AS event_image,u.name AS customer_name,u.email AS customer_email FROM bookings b JOIN events e ON b.event_id=e.id JOIN users u ON b.user_id=u.id WHERE b.user_id=$1 ORDER BY b.created_at DESC`,[req.session.user.id]);res.json({success:true,bookings:r.rows});
+}));
 
-    req.session.googleOAuthState = state;
+// Paystack
+app.post('/api/paystack/initialize',requireLogin,asyncRoute(async(req,res)=>{
+  const key=getPaystackSecretKey(),ref=req.body.bookingReference;if(!ref)return res.status(400).json({success:false,message:'Booking reference is required.'});
+  const result=await pool.query('SELECT * FROM bookings WHERE booking_reference=$1 AND user_id=$2',[ref,req.session.user.id]);const b=result.rows[0];if(!b)return res.status(404).json({success:false,message:'Booking not found.'});
+  if(b.payment_status!=='pending')return res.status(400).json({success:false,message:'This booking is not awaiting payment.'});
+  const amount=Math.round(Number(b.total_amount)*100);if(!Number.isSafeInteger(amount)||amount<=0)return res.status(400).json({success:false,message:'Invalid booking amount.'});
+  const callback=process.env.PAYSTACK_CALLBACK_URL||`${process.env.APP_URL||`http://localhost:${PORT}`}/payment-callback.html`;
+  const response=await fetch('https://api.paystack.co/transaction/initialize',{method:'POST',headers:{Authorization:`Bearer ${key}`,'Content-Type':'application/json'},body:JSON.stringify({email:req.session.user.email,amount,currency:'NGN',reference:b.booking_reference,callback_url:callback,metadata:{booking_reference:b.booking_reference,user_id:req.session.user.id,event_id:b.event_id}})});
+  const data=await response.json();if(!response.ok||!data.status){console.error('Paystack initialization error:',data);return res.status(400).json({success:false,message:data.message||'Unable to initialize payment.'});}
+  await pool.query('UPDATE bookings SET payment_reference=$1 WHERE id=$2',[data.data.reference,b.id]);res.json({success:true,message:'Payment initialized successfully.',authorization_url:data.data.authorization_url,reference:data.data.reference});
+}));
+app.get('/api/paystack/verify/:reference',requireLogin,asyncRoute(async(req,res)=>{
+  const key=getPaystackSecretKey(),reference=req.params.reference;
+  const found=await pool.query('SELECT * FROM bookings WHERE payment_reference=$1 AND user_id=$2',[reference,req.session.user.id]);const booking=found.rows[0];if(!booking)return res.status(404).json({success:false,message:'Payment booking could not be found.'});
+  if(booking.payment_status==='paid')return res.json({success:true,message:'This payment has already been confirmed.',bookingReference:booking.booking_reference});
+  if(booking.payment_status!=='pending')return res.status(400).json({success:false,message:'This booking is no longer awaiting payment.'});
+  const response=await fetch(`https://api.paystack.co/transaction/verify/${encodeURIComponent(reference)}`,{headers:{Authorization:`Bearer ${key}`,'Content-Type':'application/json'}});const data=await response.json();
+  if(!response.ok||!data.status){console.error('Paystack verification error:',data);return res.status(400).json({success:false,message:'Unable to verify this payment.'});}
+  const tx=data.data,expected=Math.round(Number(booking.total_amount)*100);
+  if(tx.status!=='success'||tx.reference!==reference||Number(tx.amount)!==expected||tx.currency!=='NGN'){
+    if(['failed','abandoned'].includes(tx.status))await pool.query("UPDATE bookings SET payment_status='failed' WHERE id=$1 AND payment_status='pending'",[booking.id]);
+    return res.status(400).json({success:false,message:'Payment was not successful or could not be verified.'});
+  }
+  const finalized=await withTransaction(async c=>{
+    const b=await c.query('SELECT * FROM bookings WHERE id=$1 FOR UPDATE',[booking.id]);if(!b.rowCount)return false;if(b.rows[0].payment_status==='paid')return true;if(b.rows[0].payment_status!=='pending')return false;
+    const e=await c.query('SELECT quantity FROM events WHERE id=$1 FOR UPDATE',[booking.event_id]);if(!e.rowCount||e.rows[0].quantity<booking.quantity)return false;
+    await c.query("UPDATE bookings SET payment_status='paid',paid_at=CURRENT_TIMESTAMP::text WHERE id=$1 AND payment_status='pending'",[booking.id]);await c.query('UPDATE events SET quantity=quantity-$1 WHERE id=$2',[booking.quantity,booking.event_id]);return true;
+  });
+  if(!finalized)return res.status(409).json({success:false,message:'Payment was received, but ticket availability needs manual review. Please contact support.'});
+  res.json({success:true,message:'Payment verified successfully!',bookingReference:booking.booking_reference,amountPaid:tx.amount,currency:tx.currency});
+}));
 
-    req.session.save((err) => {
-        if (err) {
-            console.error("Google login session error:", err);
-            return res.status(500).send("Unable to start Google login.");
-        }
+// Not-found and error handling
+app.use('/api', (req,res)=>res.status(404).json({success:false,message:'API endpoint not found.'}));
+app.use((err,req,res,next)=>{console.error('Unhandled server error:',err);if(res.headersSent)return next(err);res.status(500).json({success:false,message:'An unexpected server error occurred.'});});
 
-        const authUrl = googleOAuthClient.generateAuthUrl({
-            access_type: "online",
-            scope: ["openid", "email", "profile"],
-            state,
-            prompt: "select_account"
-        });
-
-        res.redirect(authUrl);
-    });
-});
-
-app.get("/auth/google/callback", async (req, res) => {
-    try {
-        const { code, state, error } = req.query;
-
-        if (error) {
-            return res.redirect("/index.html?google_login=cancelled");
-        }
-
-        if (
-            !code ||
-            !state ||
-            !req.session.googleOAuthState ||
-            state !== req.session.googleOAuthState
-        ) {
-            return res.status(400).send("Invalid Google login request.");
-        }
-
-        delete req.session.googleOAuthState;
-
-        const { tokens } = await googleOAuthClient.getToken(code);
-
-        if (!tokens.id_token) {
-            return res.status(400).send("Google did not return a valid ID token.");
-        }
-
-        const ticket = await googleOAuthClient.verifyIdToken({
-            idToken: tokens.id_token,
-            audience: GOOGLE_CLIENT_ID
-        });
-
-        const googleUser = ticket.getPayload();
-
-        if (
-            !googleUser ||
-            !googleUser.sub ||
-            !googleUser.email ||
-            googleUser.email_verified !== true
-        ) {
-            return res.status(400).send("Google account verification failed.");
-        }
-
-        const googleId = googleUser.sub;
-        const email = googleUser.email.toLowerCase();
-        const name = googleUser.name || email.split("@")[0];
-
-        let user = db.prepare(
-            "SELECT * FROM users WHERE google_id = ?"
-        ).get(googleId);
-
-        if (!user) {
-            const existingUser = db.prepare(
-                "SELECT * FROM users WHERE email = ?"
-            ).get(email);
-
-            if (existingUser) {
-                if (
-                    existingUser.google_id &&
-                    existingUser.google_id !== googleId
-                ) {
-                    return res.status(409).send(
-                        "This account is already linked to another Google account."
-                    );
-                }
-
-                db.prepare(
-                    "UPDATE users SET google_id = ? WHERE id = ?"
-                ).run(googleId, existingUser.id);
-
-                user = db.prepare(
-                    "SELECT * FROM users WHERE id = ?"
-                ).get(existingUser.id);
-            } else {
-                const randomPassword = crypto.randomBytes(48).toString("hex");
-                const hashedPassword = await bcrypt.hash(randomPassword, 12);
-
-                const result = db.prepare(`
-                    INSERT INTO users (name, email, password, google_id)
-                    VALUES (?, ?, ?, ?)
-                `).run(name, email, hashedPassword, googleId);
-
-                user = db.prepare(
-                    "SELECT * FROM users WHERE id = ?"
-                ).get(result.lastInsertRowid);
-            }
-        }
-
-        await createUserSession(req, user);
-
-        res.redirect("/index.html");
-
-    } catch (error) {
-        console.error("Google login error:", error.message);
-        res.redirect("/index.html?google_login=failed");
-    }
-});
-
-// =====================================
-// AUTHENTICATION HELPERS
-// =====================================
-
-function requireLogin(req, res, next) {
-    if (!req.session.user) {
-        return res.status(401).json({
-            success: false,
-            message: "Please log in to continue."
-        });
-    }
-
-    next();
+// Vercel imports the Express app; local development starts its own HTTP listener.
+if (require.main === module) {
+  app.listen(PORT,()=>console.log(`D Events server is running at http://localhost:${PORT}`));
 }
-
-
-// =====================================
-// ADMIN AUTHORIZATION
-// =====================================
-
-function requireAdmin(req, res, next) {
-
-    if (!req.session.user) {
-        return res.status(401).json({
-            success: false,
-            message: "Please log in to continue."
-        });
-    }
-
-    const user = db.prepare(`
-        SELECT role
-        FROM users
-        WHERE id = ?
-    `).get(req.session.user.id);
-
-    if (!user || user.role !== "admin") {
-        return res.status(403).json({
-            success: false,
-            message: "Access denied. Administrator privileges required."
-        });
-    }
-
-    next();
-}
-
-
-// =====================================
-// CREATE USER SESSION
-// =====================================
-
-function createUserSession(req, user) {
-    return new Promise((resolve, reject) => {
-        req.session.regenerate((error) => {
-            if (error) return reject(error);
-
-            req.session.user = {
-                id: user.id,
-                name: user.name,
-                email: user.email
-            };
-
-            req.session.save((saveError) => {
-                if (saveError) return reject(saveError);
-
-                resolve();
-            });
-        });
-    });
-}
-
-
-// =====================================
-// TEST ROUTE
-// =====================================
-
-app.get("/api/status", (req, res) => {
-    res.json({
-        success: true,
-        message: "D Events server is running successfully!"
-    });
-});
-// =====================================
-// VERIFY ADMINISTRATOR ACCESS
-// =====================================
-
-app.get("/api/admin/check", requireAdmin, (req, res) => {
-    res.json({
-        success: true,
-        message: "Administrator access verified!"
-    });
-});
-
-// =====================================
-// ADMIN DASHBOARD OVERVIEW
-// =====================================
-
-app.get("/api/admin/overview", requireAdmin, (req, res) => {
-    try {
-
-        // Total registered users
-        const totalUsers = db.prepare(`
-            SELECT COUNT(*) AS total
-            FROM users
-        `).get().total;
-
-
-        // Total published events
-        const totalEvents = db.prepare(`
-            SELECT COUNT(*) AS total
-            FROM events
-        `).get().total;
-
-
-        // Total bookings
-        const totalBookings = db.prepare(`
-            SELECT COUNT(*) AS total
-            FROM bookings
-        `).get().total;
-
-
-        // Total revenue from successful payments
-        const totalRevenue = db.prepare(`
-            SELECT COALESCE(SUM(total_amount), 0) AS total
-            FROM bookings
-            WHERE payment_status = 'paid'
-        `).get().total;
-
-
-        res.json({
-            success: true,
-            statistics: {
-                totalUsers,
-                totalEvents,
-                totalBookings,
-                totalRevenue
-            }
-        });
-
-    } catch (error) {
-
-        console.error("Admin overview error:", error);
-
-        res.status(500).json({
-            success: false,
-            message: "Unable to load dashboard statistics."
-        });
-
-    }
-});
-// =====================================
-// ADMIN - RECENT ACTIVITY
-// =====================================
-
-app.get("/api/admin/activity", requireAdmin, (req, res) => {
-
-    try {
-
-        const activities = db.prepare(`
-
-            SELECT *
-            FROM (
-
-                -- NEW USER REGISTRATIONS
-
-                SELECT
-                    'registration' AS activity_type,
-                    'New user registration' AS activity,
-                    name AS person,
-                    email AS details,
-                    created_at AS activity_date,
-                    'Completed' AS status
-
-                FROM users
-
-
-                UNION ALL
-
-
-                -- NEW EVENTS
-
-                SELECT
-                    'event' AS activity_type,
-                    'New event published' AS activity,
-                    users.name AS person,
-                    events.name AS details,
-                    events.created_at AS activity_date,
-                    'Published' AS status
-
-                FROM events
-
-                LEFT JOIN users
-                    ON users.id = events.organizer_id
-
-
-                UNION ALL
-
-
-                -- TICKET BOOKINGS
-
-                SELECT
-                    'booking' AS activity_type,
-                    'Ticket booking' AS activity,
-                    users.name AS person,
-                    events.name AS details,
-                    bookings.created_at AS activity_date,
-                    UPPER(bookings.payment_status) AS status
-
-                FROM bookings
-
-                LEFT JOIN users
-                    ON users.id = bookings.user_id
-
-                LEFT JOIN events
-                    ON events.id = bookings.event_id
-
-
-                UNION ALL
-
-
-                -- SUCCESSFUL PAYMENTS
-
-                SELECT
-                    'payment' AS activity_type,
-                    'Payment received' AS activity,
-                    users.name AS person,
-                    events.name AS details,
-                    bookings.paid_at AS activity_date,
-                    'Successful' AS status
-
-                FROM bookings
-
-                LEFT JOIN users
-                    ON users.id = bookings.user_id
-
-                LEFT JOIN events
-                    ON events.id = bookings.event_id
-
-                WHERE bookings.payment_status = 'paid'
-                AND bookings.paid_at IS NOT NULL
-
-            )
-
-            ORDER BY datetime(activity_date) DESC
-
-            LIMIT 15
-
-        `).all();
-
-
-        res.json({
-            success: true,
-            activities
-        });
-
-
-    } catch (error) {
-
-        console.error("Admin recent activity error:", error);
-
-        res.status(500).json({
-            success: false,
-            message: "Unable to retrieve recent activities."
-        });
-
-    }
-
-});
-
-// =====================================
-// ADMIN - GET ALL REGISTERED USERS
-// =====================================
-app.get("/api/admin/users", requireAdmin, (req, res) => {
-    try {
-
-        const search = (req.query.search || "").trim();
-
-        const users = db.prepare(`
-            SELECT
-                users.id,
-                users.name,
-                users.email,
-                users.role,
-                users.account_status,
-                users.created_at,
-                COUNT(bookings.id) AS total_bookings
-            FROM users
-            LEFT JOIN bookings
-                ON bookings.user_id = users.id
-            WHERE
-                users.name LIKE ?
-                OR users.email LIKE ?
-            GROUP BY users.id
-            ORDER BY users.created_at DESC
-        `).all(`%${search}%`, `%${search}%`);
-
-        res.json({
-            success: true,
-            users
-        });
-
-    } catch (error) {
-
-        console.error("Admin users error:", error);
-
-        res.status(500).json({
-            success: false,
-            message: "Unable to retrieve registered users."
-        });
-
-    }
-});
-// =====================================
-// GET INDIVIDUAL USER DETAILS
-// =====================================
-
-app.get("/api/admin/users/:id", requireAdmin, (req, res) => {
-
-    try {
-
-        const userId = Number(req.params.id);
-
-        if (!Number.isInteger(userId) || userId <= 0) {
-            return res.status(400).json({
-                success: false,
-                message: "Invalid user ID."
-            });
-        }
-
-        // Retrieve user information
-        const user = db.prepare(`
-            SELECT
-                id,
-                name,
-                email,
-                role,
-                account_status,
-                created_at
-            FROM users
-            WHERE id = ?
-        `).get(userId);
-
-        if (!user) {
-            return res.status(404).json({
-                success: false,
-                message: "User not found."
-            });
-        }
-
-        // Retrieve the user's booking history
-        const bookings = db.prepare(`
-            SELECT
-                bookings.id,
-                bookings.booking_reference,
-                bookings.quantity,
-                bookings.unit_price,
-                bookings.total_amount,
-                bookings.payment_status,
-                bookings.created_at,
-                bookings.paid_at,
-                events.name AS event_name
-            FROM bookings
-            LEFT JOIN events
-                ON bookings.event_id = events.id
-            WHERE bookings.user_id = ?
-            ORDER BY bookings.created_at DESC
-        `).all(userId);
-
-        res.json({
-            success: true,
-            user,
-            bookings,
-            totalBookings: bookings.length
-        });
-
-    } catch (error) {
-
-        console.error("Admin user details error:", error);
-
-        res.status(500).json({
-            success: false,
-            message: "Unable to retrieve user details."
-        });
-
-    }
-
-});
-// UPDATE USER ACCOUNT STATUS
-
-app.patch("/api/admin/users/:id/status", requireAdmin, (req, res) => {
-    try {
-        const userId = Number(req.params.id);
-        const { account_status } = req.body;
-
-        if (!Number.isInteger(userId) || userId <= 0) {
-            return res.status(400).json({
-                success: false,
-                message: "Invalid user ID."
-            });
-        }
-
-        if (!["active", "suspended"].includes(account_status)) {
-            return res.status(400).json({
-                success: false,
-                message: "Invalid account status."
-            });
-        }
-
-        const user = db.prepare(
-            "SELECT id, role FROM users WHERE id = ?"
-        ).get(userId);
-
-        if (!user) {
-            return res.status(404).json({
-                success: false,
-                message: "User not found."
-            });
-        }
-
-        if (user.role === "admin") {
-            return res.status(403).json({
-                success: false,
-                message: "Administrator accounts cannot be suspended."
-            });
-        }
-
-        db.prepare(`
-            UPDATE users
-            SET account_status = ?
-            WHERE id = ?
-        `).run(account_status, userId);
-
-        res.json({
-            success: true,
-            message: `Account ${account_status} successfully.`
-        });
-
-    } catch (error) {
-        console.error("Account status update error:", error);
-
-        res.status(500).json({
-            success: false,
-            message: "Unable to update account status."
-        });
-    }
-});
-// =====================================
-// ADMIN - GET ALL PUBLISHED EVENTS
-// =====================================
-
-app.get("/api/admin/events", requireAdmin, (req, res) => {
-    try {
-        const search = (req.query.search || "").trim();
-
-        const events = db.prepare(`
-            SELECT
-                e.id,
-                e.name,
-                e.category,
-                e.date,
-                e.time,
-                e.location,
-                e.price,
-                e.quantity,
-                e.created_at,
-
-                u.name AS organizer_name,
-
-                COALESCE(
-                    SUM(
-                        CASE
-                            WHEN b.payment_status = 'paid'
-                            THEN b.quantity
-                            ELSE 0
-                        END
-                    ), 0
-                ) AS tickets_sold
-
-            FROM events e
-
-            LEFT JOIN users u
-                ON u.id = e.organizer_id
-
-            LEFT JOIN bookings b
-                ON b.event_id = e.id
-
-            WHERE
-                e.name LIKE ?
-                OR u.name LIKE ?
-
-            GROUP BY e.id
-
-            ORDER BY e.created_at DESC
-
-        `).all(`%${search}%`, `%${search}%`);
-
-        res.json({
-            success: true,
-            events
-        });
-
-    } catch (error) {
-        console.error("Admin events error:", error);
-
-        res.status(500).json({
-            success: false,
-            message: "Unable to retrieve published events."
-        });
-    }
-});
-
-// ADMIN DELETE EVENT
-app.delete("/api/admin/events/:id", requireAdmin, (req, res) => {
-
-    try {
-
-        const eventId = Number(req.params.id);
-
-        if (!Number.isInteger(eventId) || eventId <= 0) {
-            return res.status(400).json({
-                success: false,
-                message: "Invalid event ID."
-            });
-        }
-
-        const event = db.prepare(`
-            SELECT id, name
-            FROM events
-            WHERE id = ?
-        `).get(eventId);
-
-        if (!event) {
-            return res.status(404).json({
-                success: false,
-                message: "Event not found."
-            });
-        }
-
-        // Protect paid booking records.
-        const paidBookings = db.prepare(`
-            SELECT COUNT(*) AS total
-            FROM bookings
-            WHERE event_id = ?
-            AND payment_status = 'paid'
-        `).get(eventId).total;
-
-        if (paidBookings > 0) {
-            return res.status(409).json({
-                success: false,
-                message: "This event has paid bookings and cannot be permanently deleted. Consider suspending it instead."
-            });
-        }
-
-        const deleteEvent = db.transaction(() => {
-
-            db.prepare(`
-                DELETE FROM bookings
-                WHERE event_id = ?
-            `).run(eventId);
-
-            db.prepare(`
-                DELETE FROM events
-                WHERE id = ?
-            `).run(eventId);
-
-        });
-
-        deleteEvent();
-
-        res.json({
-            success: true,
-            message: `"${event.name}" has been deleted successfully.`
-        });
-
-    } catch (error) {
-
-        console.error("Admin delete event error:", error);
-
-        res.status(500).json({
-            success: false,
-            message: "Unable to delete this event."
-        });
-
-    }
-
-});
-// =====================================
-// ADMIN - GET ALL BOOKINGS
-// =====================================
-
-app.get("/api/admin/bookings", requireAdmin, (req, res) => {
-    try {
-        const search = (req.query.search || "").trim();
-
-        const bookings = db.prepare(`
-            SELECT
-                b.id,
-                b.booking_reference,
-                b.quantity,
-                b.unit_price,
-                b.total_amount,
-                b.payment_status,
-                b.payment_reference,
-                b.created_at,
-                b.paid_at,
-
-                u.name AS buyer_name,
-                u.email AS buyer_email,
-
-                e.name AS event_name
-
-            FROM bookings b
-
-            LEFT JOIN users u
-                ON u.id = b.user_id
-
-            LEFT JOIN events e
-                ON e.id = b.event_id
-
-            WHERE
-                b.booking_reference LIKE ?
-                OR u.name LIKE ?
-                OR u.email LIKE ?
-                OR e.name LIKE ?
-
-            ORDER BY b.created_at DESC
-
-        `).all(
-            `%${search}%`,
-            `%${search}%`,
-            `%${search}%`,
-            `%${search}%`
-        );
-
-        res.json({
-            success: true,
-            bookings
-        });
-
-    } catch (error) {
-        console.error("Admin bookings error:", error);
-
-        res.status(500).json({
-            success: false,
-            message: "Unable to retrieve bookings."
-        });
-    }
-});
-// =====================================
-// ADMIN PAYMENTS API
-// =====================================
-
-app.get("/api/admin/payments", requireAdmin, (req, res) => {
-    try {
-        const search = (req.query.search || "").trim();
-
-        const payments = db.prepare(`
-            SELECT
-                b.id,
-                b.booking_reference,
-                b.payment_reference,
-                b.total_amount,
-                b.payment_status,
-                b.created_at,
-                b.paid_at,
-                u.name AS buyer_name,
-                u.email AS buyer_email,
-                e.name AS event_name
-            FROM bookings b
-            LEFT JOIN users u
-                ON u.id = b.user_id
-            LEFT JOIN events e
-                ON e.id = b.event_id
-            WHERE
-                b.booking_reference LIKE ?
-                OR b.payment_reference LIKE ?
-                OR u.name LIKE ?
-                OR u.email LIKE ?
-                OR e.name LIKE ?
-            ORDER BY b.created_at DESC
-        `).all(
-            `%${search}%`,
-            `%${search}%`,
-            `%${search}%`,
-            `%${search}%`,
-            `%${search}%`
-        );
-
-        res.json({
-            success: true,
-            payments
-        });
-
-    } catch (error) {
-        console.error("Admin payments error:", error);
-
-        res.status(500).json({
-            success: false,
-            message: "Unable to retrieve payment records."
-        });
-    }
-});
-// =====================================
-// ADMIN ANALYTICS API
-// =====================================
-
-app.get("/api/admin/analytics", requireAdmin, (req, res) => {
-    try {
-
-        // OVERALL PERFORMANCE
-
-        const overall = db.prepare(`
-            SELECT
-                COALESCE(SUM(b.total_amount), 0) AS total_revenue,
-                COALESCE(SUM(b.quantity), 0) AS tickets_sold,
-                COUNT(b.id) AS completed_bookings
-            FROM bookings b
-            WHERE b.payment_status = 'paid'
-        `).get();
-
-
-        // MONTHLY REVENUE - LAST 6 MONTHS
-
-        const monthlyRevenue = db.prepare(`
-            SELECT
-                strftime('%Y-%m', paid_at) AS month,
-                COALESCE(SUM(total_amount), 0) AS revenue,
-                COALESCE(SUM(quantity), 0) AS tickets_sold
-            FROM bookings
-            WHERE
-                payment_status = 'paid'
-                AND paid_at IS NOT NULL
-                AND date(paid_at) >= date('now', '-5 months', 'start of month')
-            GROUP BY strftime('%Y-%m', paid_at)
-            ORDER BY month ASC
-        `).all();
-
-
-        // TOP PERFORMING EVENTS
-
-        const topEvents = db.prepare(`
-            SELECT
-                e.id,
-                e.name,
-                e.category,
-                COALESCE(SUM(b.quantity), 0) AS tickets_sold,
-                COALESCE(SUM(b.total_amount), 0) AS revenue
-            FROM events e
-            LEFT JOIN bookings b
-                ON b.event_id = e.id
-                AND b.payment_status = 'paid'
-            GROUP BY e.id
-            ORDER BY revenue DESC, tickets_sold DESC
-            LIMIT 10
-        `).all();
-
-
-        // RETURN ANALYTICS
-
-        res.json({
-            success: true,
-
-            analytics: {
-                totalRevenue: overall.total_revenue,
-                ticketsSold: overall.tickets_sold,
-                completedBookings: overall.completed_bookings,
-                monthlyRevenue,
-                topEvents
-            }
-        });
-
-    } catch (error) {
-
-        console.error("Admin analytics error:", error);
-
-        res.status(500).json({
-            success: false,
-            message: "Unable to retrieve analytics."
-        });
-
-    }
-});
-// =====================================
-// REGISTER
-// =====================================
-
-app.post("/api/register", async (req, res) => {
-    try {
-        const { name, email, password } = req.body;
-
-        if (!name || !email || !password) {
-            return res.status(400).json({
-                success: false,
-                message: "Please fill in all required fields."
-            });
-        }
-
-        const cleanName = name.trim();
-        const cleanEmail = email.trim().toLowerCase();
-
-        if (cleanName.length < 2 || cleanName.length > 80) {
-            return res.status(400).json({
-                success: false,
-                message: "Your name must be between 2 and 80 characters."
-            });
-        }
-
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
-            return res.status(400).json({
-                success: false,
-                message: "Please enter a valid email address."
-            });
-        }
-
-        if (password.length < 8 || password.length > 72) {
-            return res.status(400).json({
-                success: false,
-                message: "Your password must be between 8 and 72 characters."
-            });
-        }
-
-        const existingUser = db.prepare(
-            "SELECT id FROM users WHERE email = ?"
-        ).get(cleanEmail);
-
-        if (existingUser) {
-            return res.status(409).json({
-                success: false,
-                message: "An account with this email already exists."
-            });
-        }
-
-        const hashedPassword = await bcrypt.hash(password, 12);
-
-        const result = db.prepare(`
-            INSERT INTO users (name, email, password)
-            VALUES (?, ?, ?)
-        `).run(cleanName, cleanEmail, hashedPassword);
-
-        const newUser = {
-            id: Number(result.lastInsertRowid),
-            name: cleanName,
-            email: cleanEmail
-        };
-
-        await createUserSession(req, newUser);
-
-        res.status(201).json({
-            success: true,
-            message: "Your account has been created successfully!",
-            user: newUser
-        });
-
-    } catch (error) {
-        console.error("Registration error:", error);
-
-        res.status(500).json({
-            success: false,
-            message: "Unable to create your account right now."
-        });
-    }
-});
-
-
-
-// =====================================
-// LOGIN
-// =====================================
-
-app.post("/api/login", async (req, res) => {
-    try {
-        const { email, password } = req.body;
-
-        if (!email || !password) {
-            return res.status(400).json({
-                success: false,
-                message: "Please enter your email and password."
-            });
-        }
-
-        const cleanEmail = email.trim().toLowerCase();
-
-        const user = db.prepare(
-            "SELECT * FROM users WHERE email = ?"
-        ).get(cleanEmail);
-
-        if (!user) {
-            return res.status(401).json({
-                success: false,
-                message: "Invalid email or password."
-            });
-        }
-
-        const passwordMatches = await bcrypt.compare(
-            password,
-            user.password
-        );
-
-        if (!passwordMatches) {
-            return res.status(401).json({
-                success: false,
-                message: "Invalid email or password."
-            });
-        }
-        // CHECK ACCOUNT STATUS
-
-        if (user.account_status === "suspended") {
-            return res.status(403).json({
-                success: false,
-                message: "Your account has been suspended. Please contact the administrator."
-            });
-        }
-
-        const loggedInUser = {
-            id: user.id,
-            name: user.name,
-            email: user.email
-        };
-
-        await createUserSession(req, loggedInUser);
-
-        res.json({
-            success: true,
-            message: "Login successful!",
-            user: loggedInUser
-        });
-
-    } catch (error) {
-        console.error("Login error:", error);
-
-        res.status(500).json({
-            success: false,
-            message: "Unable to log in right now."
-        });
-    }
-});
-
-
-// =====================================
-// CHECK LOGIN STATUS
-// =====================================
-
-app.get("/api/me", (req, res) => {
-    if (!req.session.user) {
-        return res.status(401).json({
-            success: false,
-            message: "You are not logged in."
-        });
-    }
-
-    res.json({
-        success: true,
-        user: req.session.user
-    });
-});
-
-
-// =====================================
-// LOGOUT
-// =====================================
-
-app.post("/api/logout", (req, res) => {
-    req.session.destroy((error) => {
-        if (error) {
-            return res.status(500).json({
-                success: false,
-                message: "Unable to log out."
-            });
-        }
-
-        res.clearCookie("dEventsSession");
-
-        res.json({
-            success: true,
-            message: "You have logged out successfully."
-        });
-    });
-});
-
-// =====================================
-// CREATE EVENT
-// =====================================
-
-app.post("/api/events", requireLogin, (req, res) => {
-    try {
-        const {
-            name,
-            category,
-            description,
-            date,
-            time,
-            location,
-            price,
-            quantity,
-            image
-        } = req.body;
-
-        if (
-            !name || !category || !description || !date ||
-            !location || price === undefined ||
-            quantity === undefined || !image
-        ) {
-            return res.status(400).json({
-                success: false,
-                message: "Please complete all event information."
-            });
-        }
-
-        const eventPrice = Number(price);
-        const eventQuantity = Number(quantity);
-
-        if (
-            !Number.isFinite(eventPrice) ||
-            eventPrice < 0 ||
-            !Number.isInteger(eventQuantity) ||
-            eventQuantity < 1
-        ) {
-            return res.status(400).json({
-                success: false,
-                message: "Please enter a valid ticket price and quantity."
-            });
-        }
-
-        if (
-            typeof image !== "string" ||
-            !image.startsWith("data:image/")
-        ) {
-            return res.status(400).json({
-                success: false,
-                message: "Please provide a valid event image."
-            });
-        }
-
-        const result = db.prepare(`
-            INSERT INTO events (
-                organizer_id,
-                name,
-                category,
-                description,
-                date,
-                time,
-                location,
-                price,
-                quantity,
-                image
-            )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        `).run(
-            req.session.user.id,
-            name.trim(),
-            category,
-            description.trim(),
-            date,
-            time || "",
-            location.trim(),
-            eventPrice,
-            eventQuantity,
-            image
-        );
-
-        res.status(201).json({
-            success: true,
-            message: "Your event has been published successfully!",
-            eventId: Number(result.lastInsertRowid)
-        });
-
-    } catch (error) {
-        console.error("Create event error:", error);
-
-        res.status(500).json({
-            success: false,
-            message: "Unable to publish your event."
-        });
-    }
-});
-
-
-// =====================================
-// GET ALL PUBLISHED EVENTS
-// =====================================
-
-app.get("/api/events", (req, res) => {
-    try {
-        const events = db.prepare(`
-            SELECT * FROM events
-            ORDER BY created_at DESC
-        `).all();
-
-        res.json({
-            success: true,
-            events
-        });
-
-    } catch (error) {
-        console.error("Fetch events error:", error);
-
-        res.status(500).json({
-            success: false,
-            message: "Unable to retrieve events."
-        });
-    }
-});
-
-
-// =====================================
-// GET ORGANIZER'S EVENTS
-// =====================================
-
-app.get("/api/my-events", requireLogin, (req, res) => {
-    try {
-        const events = db.prepare(`
-            SELECT * FROM events
-            WHERE organizer_id = ?
-            ORDER BY created_at DESC
-        `).all(req.session.user.id);
-
-        res.json({
-            success: true,
-            events
-        });
-
-    } catch (error) {
-        console.error("Organizer events error:", error);
-
-        res.status(500).json({
-            success: false,
-            message: "Unable to retrieve your events."
-        });
-    }
-});
-
-
-// =====================================
-// EDIT EVENT
-// =====================================
-
-app.put("/api/events/:id", requireLogin, (req, res) => {
-    try {
-        const eventId = Number(req.params.id);
-
-        const {
-            name,
-            category,
-            description,
-            date,
-            time,
-            location,
-            price,
-            quantity,
-            image
-        } = req.body;
-
-        if (!Number.isInteger(eventId) || eventId <= 0) {
-            return res.status(400).json({
-                success: false,
-                message: "Invalid event ID."
-            });
-        }
-
-        if (
-            !name || !category || !description ||
-            !date || !location ||
-            price === undefined || quantity === undefined
-        ) {
-            return res.status(400).json({
-                success: false,
-                message: "Please complete all required event information."
-            });
-        }
-
-        const existingEvent = db.prepare(`
-            SELECT * FROM events
-            WHERE id = ? AND organizer_id = ?
-        `).get(eventId, req.session.user.id);
-
-        if (!existingEvent) {
-            return res.status(404).json({
-                success: false,
-                message: "Event not found or you do not have permission to edit it."
-            });
-        }
-
-        const updatedPrice = Number(price);
-        const updatedQuantity = Number(quantity);
-
-        if (
-            !Number.isFinite(updatedPrice) ||
-            updatedPrice < 0 ||
-            !Number.isInteger(updatedQuantity) ||
-            updatedQuantity < 0
-        ) {
-            return res.status(400).json({
-                success: false,
-                message: "Please enter a valid ticket price and quantity."
-            });
-        }
-
-        const updatedImage = image || existingEvent.image;
-
-        if (
-            typeof updatedImage !== "string" ||
-            !updatedImage.startsWith("data:image/")
-        ) {
-            return res.status(400).json({
-                success: false,
-                message: "Please provide a valid event image."
-            });
-        }
-
-        db.prepare(`
-            UPDATE events
-            SET
-                name = ?,
-                category = ?,
-                description = ?,
-                date = ?,
-                time = ?,
-                location = ?,
-                price = ?,
-                quantity = ?,
-                image = ?
-            WHERE id = ? AND organizer_id = ?
-        `).run(
-            name.trim(),
-            category,
-            description.trim(),
-            date,
-            time || "",
-            location.trim(),
-            updatedPrice,
-            updatedQuantity,
-            updatedImage,
-            eventId,
-            req.session.user.id
-        );
-
-        res.json({
-            success: true,
-            message: "Your event has been updated successfully!"
-        });
-
-    } catch (error) {
-        console.error("Edit event error:", error);
-
-        res.status(500).json({
-            success: false,
-            message: "Unable to update your event."
-        });
-    }
-});
-
-
-// =====================================
-// DELETE EVENT
-// =====================================
-
-app.delete("/api/events/:id", requireLogin, (req, res) => {
-    try {
-        const eventId = Number(req.params.id);
-
-        if (!Number.isInteger(eventId) || eventId <= 0) {
-            return res.status(400).json({
-                success: false,
-                message: "Invalid event ID."
-            });
-        }
-
-        const event = db.prepare(`
-            SELECT * FROM events
-            WHERE id = ? AND organizer_id = ?
-        `).get(eventId, req.session.user.id);
-
-        if (!event) {
-            return res.status(404).json({
-                success: false,
-                message: "Event not found or you do not have permission to delete it."
-            });
-        }
-
-        const paidBookings = db.prepare(`
-            SELECT COUNT(*) AS total
-            FROM bookings
-            WHERE event_id = ? AND payment_status = 'paid'
-        `).get(eventId).total;
-
-        if (paidBookings > 0) {
-            return res.status(409).json({
-                success: false,
-                message: "This event has paid bookings and cannot be deleted."
-            });
-        }
-
-        const deleteEvent = db.transaction(() => {
-            db.prepare(`
-                DELETE FROM bookings
-                WHERE event_id = ?
-            `).run(eventId);
-
-            db.prepare(`
-                DELETE FROM events
-                WHERE id = ? AND organizer_id = ?
-            `).run(eventId, req.session.user.id);
-        });
-
-        deleteEvent();
-
-        res.json({
-            success: true,
-            message: "Your event has been deleted successfully!"
-        });
-
-    } catch (error) {
-        console.error("Delete event error:", error);
-
-        res.status(500).json({
-            success: false,
-            message: "Unable to delete your event."
-        });
-    }
-});
-
-
-// =====================================
-// CREATE BOOKING
-// =====================================
-
-app.post("/api/bookings", requireLogin, (req, res) => {
-    try {
-        const { eventId, quantity } = req.body;
-
-        const parsedEventId = Number(eventId);
-        const parsedQuantity = Number(quantity);
-
-        if (
-            !Number.isInteger(parsedEventId) ||
-            parsedEventId <= 0 ||
-            !Number.isInteger(parsedQuantity) ||
-            parsedQuantity <= 0
-        ) {
-            return res.status(400).json({
-                success: false,
-                message: "Please provide a valid event and ticket quantity."
-            });
-        }
-
-        const event = db.prepare(
-            "SELECT * FROM events WHERE id = ?"
-        ).get(parsedEventId);
-
-        if (!event) {
-            return res.status(404).json({
-                success: false,
-                message: "Event not found."
-            });
-        }
-
-        if (parsedQuantity > event.quantity) {
-            return res.status(400).json({
-                success: false,
-                message: "Not enough tickets are available."
-            });
-        }
-
-        const unitPrice = Number(event.price);
-        const totalAmount = unitPrice * parsedQuantity;
-
-        if (
-            !Number.isFinite(unitPrice) ||
-            unitPrice < 0 ||
-            !Number.isFinite(totalAmount)
-        ) {
-            return res.status(400).json({
-                success: false,
-                message: "This event has an invalid ticket price."
-            });
-        }
-
-        const bookingReference =
-            "DE-" + Date.now() + "-" +
-            Math.random().toString(36).substring(2, 8).toUpperCase();
-
-        let bookingId;
-        let paymentStatus = "pending";
-
-        // Free bookings are confirmed immediately.
-        if (totalAmount === 0) {
-            const createFreeBooking = db.transaction(() => {
-                const currentEvent = db.prepare(`
-                    SELECT quantity FROM events WHERE id = ?
-                `).get(parsedEventId);
-
-                if (!currentEvent || currentEvent.quantity < parsedQuantity) {
-                    throw new Error("NOT_ENOUGH_TICKETS");
-                }
-
-                const result = db.prepare(`
-                    INSERT INTO bookings (
-                        booking_reference,
-                        event_id,
-                        user_id,
-                        quantity,
-                        unit_price,
-                        total_amount,
-                        payment_status,
-                        paid_at
-                    )
-                    VALUES (?, ?, ?, ?, ?, ?, 'paid', CURRENT_TIMESTAMP)
-                `).run(
-                    bookingReference,
-                    parsedEventId,
-                    req.session.user.id,
-                    parsedQuantity,
-                    unitPrice,
-                    totalAmount
-                );
-
-                db.prepare(`
-                    UPDATE events
-                    SET quantity = quantity - ?
-                    WHERE id = ?
-                `).run(parsedQuantity, parsedEventId);
-
-                return Number(result.lastInsertRowid);
-            });
-
-            bookingId = createFreeBooking();
-            paymentStatus = "paid";
-
-        } else {
-            const result = db.prepare(`
-                INSERT INTO bookings (
-                    booking_reference,
-                    event_id,
-                    user_id,
-                    quantity,
-                    unit_price,
-                    total_amount
-                )
-                VALUES (?, ?, ?, ?, ?, ?)
-            `).run(
-                bookingReference,
-                parsedEventId,
-                req.session.user.id,
-                parsedQuantity,
-                unitPrice,
-                totalAmount
-            );
-
-            bookingId = Number(result.lastInsertRowid);
-        }
-
-        res.status(201).json({
-            success: true,
-            message: paymentStatus === "paid"
-                ? "Your free ticket booking has been confirmed!"
-                : "Booking created successfully. Payment is pending.",
-
-            booking: {
-                id: bookingId,
-                bookingReference,
-                eventId: parsedEventId,
-                quantity: parsedQuantity,
-                unitPrice,
-                totalAmount,
-                paymentStatus
-            }
-        });
-
-    } catch (error) {
-        if (error.message === "NOT_ENOUGH_TICKETS") {
-            return res.status(409).json({
-                success: false,
-                message: "Not enough tickets are available."
-            });
-        }
-
-        console.error("Booking creation error:", error);
-
-        res.status(500).json({
-            success: false,
-            message: "Unable to create booking right now."
-        });
-    }
-});
-
-
-
-    // =====================================
-// GET LOGGED-IN USER'S BOOKINGS
-// =====================================
-
-app.get("/api/my-bookings", requireLogin, (req, res) => {
-    try {
-        const bookings = db.prepare(`
-            SELECT
-                bookings.*,
-
-                events.name AS event_name,
-                events.category AS event_category,
-                events.description AS event_description,
-                events.date AS event_date,
-                events.time AS event_time,
-                events.location AS event_location,
-                events.image AS event_image,
-
-                users.name AS customer_name,
-                users.email AS customer_email
-
-            FROM bookings
-
-            JOIN events
-            ON bookings.event_id = events.id
-
-            JOIN users
-            ON bookings.user_id = users.id
-
-            WHERE bookings.user_id = ?
-
-            ORDER BY bookings.created_at DESC
-        `).all(req.session.user.id);
-
-        res.json({
-            success: true,
-            bookings
-        });
-
-    } catch (error) {
-        console.error("Fetch bookings error:", error);
-
-        res.status(500).json({
-            success: false,
-            message: "Unable to retrieve your bookings."
-        });
-    }
-});
-
-// =====================================
-// PAYSTACK CONFIGURATION
-// =====================================
-
-function getPaystackSecretKey() {
-    const secretKey = process.env.PAYSTACK_SECRET_KEY;
-
-    if (!secretKey || !secretKey.startsWith("sk_test_")) {
-        throw new Error(
-            "A valid Paystack TEST secret key is missing from your .env file."
-        );
-    }
-
-    return secretKey;
-}
-
-
-// =====================================
-// INITIALIZE PAYSTACK PAYMENT
-// =====================================
-
-app.post("/api/paystack/initialize", requireLogin, async (req, res) => {
-    try {
-        const secretKey = getPaystackSecretKey();
-
-        const { bookingReference } = req.body;
-
-        if (!bookingReference) {
-            return res.status(400).json({
-                success: false,
-                message: "Booking reference is required."
-            });
-        }
-
-        // Find booking belonging to logged-in user
-        const booking = db.prepare(`
-            SELECT *
-            FROM bookings
-            WHERE booking_reference = ?
-            AND user_id = ?
-        `).get(bookingReference, req.session.user.id);
-
-        if (!booking) {
-            return res.status(404).json({
-                success: false,
-                message: "Booking not found."
-            });
-        }
-
-        if (booking.payment_status !== "pending") {
-            return res.status(400).json({
-                success: false,
-                message: "This booking is not awaiting payment."
-            });
-        }
-
-        if (Number(booking.total_amount) <= 0) {
-            return res.status(400).json({
-                success: false,
-                message: "This booking does not require payment."
-            });
-        }
-
-        // Convert naira to kobo
-        const amountInKobo = Math.round(
-            Number(booking.total_amount) * 100
-        );
-
-        if (!Number.isSafeInteger(amountInKobo) || amountInKobo <= 0) {
-            return res.status(400).json({
-                success: false,
-                message: "Invalid booking amount."
-            });
-        }
-
-        const callbackUrl =
-            process.env.PAYSTACK_CALLBACK_URL ||
-            `http://localhost:${PORT}/payment-callback.html`;
-
-        const paystackResponse = await fetch(
-            "https://api.paystack.co/transaction/initialize",
-            {
-                method: "POST",
-
-                headers: {
-                    Authorization: `Bearer ${secretKey}`,
-                    "Content-Type": "application/json"
-                },
-
-                body: JSON.stringify({
-                    email: req.session.user.email,
-                    amount: amountInKobo,
-                    currency: "NGN",
-                    reference: booking.booking_reference,
-                    callback_url: callbackUrl,
-                    metadata: {
-                        booking_reference: booking.booking_reference,
-                        user_id: req.session.user.id,
-                        event_id: booking.event_id
-                    }
-                })
-            }
-        );
-
-        const paystackData = await paystackResponse.json();
-
-        if (!paystackResponse.ok || !paystackData.status) {
-            console.error("Paystack initialization error:", paystackData);
-
-            return res.status(400).json({
-                success: false,
-                message: paystackData.message ||
-                    "Unable to initialize payment."
-            });
-        }
-
-        // Save Paystack reference
-        db.prepare(`
-            UPDATE bookings
-            SET payment_reference = ?
-            WHERE id = ?
-        `).run(
-            paystackData.data.reference,
-            booking.id
-        );
-
-        res.json({
-            success: true,
-            message: "Payment initialized successfully.",
-            authorization_url: paystackData.data.authorization_url,
-            reference: paystackData.data.reference
-        });
-
-    } catch (error) {
-        console.error("Paystack initialization error:", error);
-
-        res.status(500).json({
-            success: false,
-            message: error.message ||
-                "Unable to initialize payment right now."
-        });
-    }
-});
-
-
-// =====================================
-// VERIFY PAYSTACK PAYMENT
-// =====================================
-
-app.get(
-    "/api/paystack/verify/:reference",
-    requireLogin,
-    async (req, res) => {
-        try {
-            const secretKey = getPaystackSecretKey();
-
-            const reference = req.params.reference;
-
-            // Find booking belonging to logged-in user
-            const booking = db.prepare(`
-                SELECT *
-                FROM bookings
-                WHERE payment_reference = ?
-                AND user_id = ?
-            `).get(reference, req.session.user.id);
-
-            if (!booking) {
-                return res.status(404).json({
-                    success: false,
-                    message: "Payment booking could not be found."
-                });
-            }
-
-            // Avoid processing an already-paid booking again
-            if (booking.payment_status === "paid") {
-                return res.json({
-                    success: true,
-                    message: "This payment has already been confirmed.",
-                    bookingReference: booking.booking_reference
-                });
-            }
-
-            if (booking.payment_status !== "pending") {
-                return res.status(400).json({
-                    success: false,
-                    message: "This booking is no longer awaiting payment."
-                });
-            }
-
-            // Ask Paystack to verify the transaction
-            const paystackResponse = await fetch(
-                `https://api.paystack.co/transaction/verify/${encodeURIComponent(reference)}`,
-                {
-                    method: "GET",
-
-                    headers: {
-                        Authorization: `Bearer ${secretKey}`,
-                        "Content-Type": "application/json"
-                    }
-                }
-            );
-
-            const paystackData = await paystackResponse.json();
-
-            if (!paystackResponse.ok || !paystackData.status) {
-                console.error("Paystack verification error:", paystackData);
-
-                return res.status(400).json({
-                    success: false,
-                    message: "Unable to verify this payment."
-                });
-            }
-
-            const transaction = paystackData.data;
-
-            const expectedAmount = Math.round(
-                Number(booking.total_amount) * 100
-            );
-
-            // Confirm payment status, reference, amount and currency
-            if (
-                transaction.status !== "success" ||
-                transaction.reference !== reference ||
-                Number(transaction.amount) !== expectedAmount ||
-                transaction.currency !== "NGN"
-            ) {
-                if (
-                    transaction.status === "failed" ||
-                    transaction.status === "abandoned"
-                ) {
-                    db.prepare(`
-                        UPDATE bookings
-                        SET payment_status = 'failed'
-                        WHERE id = ?
-                        AND payment_status = 'pending'
-                    `).run(booking.id);
-                }
-
-                return res.status(400).json({
-                    success: false,
-                    message: "Payment was not successful or could not be verified."
-                });
-            }
-
-            // Finalize payment and reduce available tickets
-            const finalizePayment = db.transaction(() => {
-                const currentBooking = db.prepare(`
-                    SELECT *
-                    FROM bookings
-                    WHERE id = ?
-                `).get(booking.id);
-
-                if (currentBooking.payment_status === "paid") {
-                    return true;
-                }
-
-                if (currentBooking.payment_status !== "pending") {
-                    return false;
-                }
-
-                const event = db.prepare(`
-                    SELECT *
-                    FROM events
-                    WHERE id = ?
-                `).get(booking.event_id);
-
-                if (!event || event.quantity < booking.quantity) {
-                    return false;
-                }
-
-                db.prepare(`
-                    UPDATE bookings
-                    SET
-                        payment_status = 'paid',
-                        paid_at = CURRENT_TIMESTAMP
-                    WHERE id = ?
-                    AND payment_status = 'pending'
-                `).run(booking.id);
-
-                db.prepare(`
-                    UPDATE events
-                    SET quantity = quantity - ?
-                    WHERE id = ?
-                `).run(booking.quantity, booking.event_id);
-
-                return true;
-            });
-
-            const paymentConfirmed = finalizePayment();
-
-            if (!paymentConfirmed) {
-                return res.status(409).json({
-                    success: false,
-                    message: "Payment was received, but ticket availability needs manual review. Please contact support."
-                });
-            }
-
-            res.json({
-                success: true,
-                message: "Payment verified successfully!",
-                bookingReference: booking.booking_reference,
-                amountPaid: transaction.amount,
-                currency: transaction.currency
-            });
-
-        } catch (error) {
-            console.error("Paystack verification error:", error);
-
-            res.status(500).json({
-                success: false,
-                message: error.message ||
-                    "Unable to verify payment right now."
-            });
-        }
-    }
-);
-
-
-// =====================================
-// START SERVER
-// =====================================
-
-app.listen(PORT, () => {
-    console.log(
-        `D Events server is running at http://localhost:${PORT}`
-    );
-});
+module.exports = app;
