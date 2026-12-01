@@ -1,0 +1,1081 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>D Events | My Bookings</title>
+
+    <link rel="stylesheet" href="css/style.css">
+
+    <style>
+       
+
+       /* =====================================
+   MY BOOKINGS NAVBAR
+===================================== */
+
+.bookings-navbar {
+    width: 100%;
+    min-height: 85px;
+    padding: 12px 6%;
+
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+
+    position: relative;
+    overflow: hidden;
+
+    background:
+        radial-gradient(circle at 15% 20%,
+        rgba(54,139,255,0.18), transparent 35%),
+        linear-gradient(120deg, #101C2C, #155EEF, #102F70);
+
+    border-bottom: 1px solid rgba(255,255,255,0.12);
+    box-shadow: 0 5px 20px rgba(16,28,44,0.15);
+}
+
+.bookings-logo {
+    display: flex;
+    align-items: center;
+    position: relative;
+    z-index: 2;
+}
+
+.bookings-logo img {
+    width: 65px;
+    height: 65px;
+    object-fit: contain;
+}
+
+.back-to-events {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    padding: 12px 20px;
+
+    color: #FFFFFF;
+    background: rgba(255,255,255,0.13);
+
+    border: 1px solid rgba(255,255,255,0.35);
+    border-radius: 8px;
+
+    text-decoration: none;
+    font-size: 13px;
+    font-weight: 700;
+
+    white-space: nowrap;
+    transition: 0.3s ease;
+    backdrop-filter: blur(8px);
+}
+
+.back-to-events:hover {
+    background: #FFFFFF;
+    color: #155EEF;
+    transform: translateY(-3px);
+    box-shadow: 0 7px 18px rgba(0,0,0,0.15);
+}
+
+/* NAVBAR RESPONSIVENESS */
+
+@media (max-width: 600px) {
+
+    .bookings-navbar {
+        min-height: 70px;
+        padding: 10px 5%;
+    }
+
+    .bookings-logo img {
+        width: 53px;
+        height: 53px;
+    }
+
+    .back-to-events {
+        padding: 10px 14px;
+        font-size: 12px;
+    }
+
+}
+
+        /* BOOKINGS SECTION */
+
+        .my-bookings-section {
+            max-width: 1150px;
+            margin: 60px auto;
+            padding: 0 20px;
+        }
+
+        .bookings-heading {
+            margin-bottom: 30px;
+        }
+
+        .bookings-heading h1 {
+            color: #333;
+            margin-bottom: 10px;
+        }
+
+        .bookings-heading p {
+            color: #777;
+        }
+
+        /* BOOKING CARDS */
+
+        .bookings-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 25px;
+        }
+
+        .booking-card {
+            background: white;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 4px 18px rgba(0, 0, 0, 0.07);
+        }
+
+        .booking-card img {
+            width: 100%;
+            height: 190px;
+            object-fit: cover;
+        }
+
+        .booking-card-content {
+            padding: 22px;
+        }
+
+        .booking-card-content h2 {
+            font-size: 20px;
+            margin-bottom: 15px;
+            color: #333;
+        }
+
+        .booking-info {
+            margin-bottom: 12px;
+            font-size: 14px;
+            color: #666;
+            line-height: 1.6;
+            overflow-wrap: anywhere;
+        }
+
+        .booking-info strong {
+            color: #333;
+        }
+
+        /* PAYMENT STATUS */
+
+        .booking-status {
+            display: inline-block;
+            padding: 7px 13px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: bold;
+            text-transform: capitalize;
+            margin-top: 8px;
+        }
+
+        .status-paid {
+            background: #e4f8ec;
+            color: #168344;
+        }
+
+        .status-pending {
+            background: #fff3d6;
+            color: #a66b00;
+        }
+
+        .status-failed,
+        .status-cancelled {
+            background: #ffe5e5;
+            color: #c62828;
+        }
+
+        /* TICKET BUTTON */
+
+        .view-ticket-btn {
+            width: 100%;
+            margin-top: 18px;
+            padding: 13px;
+            border: none;
+            border-radius: 7px;
+            background: #397DAA;
+            color: white;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: 0.3s ease;
+        }
+
+        .view-ticket-btn:hover {
+            background: #2d678f;
+        }
+
+        /* EMPTY STATES */
+
+        .booking-empty {
+            text-align: center;
+            padding: 60px 20px;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 18px rgba(0, 0, 0, 0.05);
+            grid-column: 1 / -1;
+        }
+
+        .booking-empty h2 {
+            margin-bottom: 12px;
+            color: #333;
+        }
+
+        .booking-empty p {
+            color: #777;
+            margin-bottom: 20px;
+        }
+
+        .booking-message {
+            text-align: center;
+            padding: 40px 20px;
+            color: #666;
+            grid-column: 1 / -1;
+        }
+
+        .booking-reference {
+            font-size: 13px;
+            overflow-wrap: anywhere;
+        }
+
+        /* DIGITAL TICKET MODAL */
+
+        .ticket-modal {
+            display: none;
+            position: fixed;
+            inset: 0;
+            z-index: 9999;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 25px 15px;
+            overflow-y: auto;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .ticket-modal.active {
+            display: flex;
+        }
+
+        .ticket-wrapper {
+            width: 100%;
+            max-width: 550px;
+            margin: auto;
+        }
+
+        .digital-ticket {
+            background: white;
+            border-radius: 14px;
+            overflow: hidden;
+            box-shadow: 0 10px 35px rgba(0, 0, 0, 0.15);
+        }
+
+        .ticket-header {
+            background: #397DAA;
+            color: white;
+            padding: 25px;
+            text-align: center;
+        }
+
+        .ticket-header h2 {
+            font-size: 25px;
+            margin-bottom: 7px;
+        }
+
+        .ticket-header p {
+            font-size: 13px;
+            opacity: 0.9;
+        }
+
+        .ticket-body {
+            padding: 25px;
+        }
+
+        .ticket-event-image {
+            width: 100%;
+            height: 190px;
+            object-fit: cover;
+            border-radius: 9px;
+            margin-bottom: 20px;
+        }
+
+        .ticket-event-name {
+            font-size: 23px;
+            color: #333;
+            margin-bottom: 20px;
+            overflow-wrap: anywhere;
+        }
+
+        .ticket-details {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+
+        .ticket-detail {
+            border-bottom: 1px solid #eee;
+            padding-bottom: 12px;
+            min-width: 0;
+        }
+
+        .ticket-detail small {
+            display: block;
+            color: #888;
+            margin-bottom: 6px;
+            font-size: 11px;
+            text-transform: uppercase;
+        }
+
+        .ticket-detail strong {
+            display: block;
+            color: #333;
+            font-size: 14px;
+            overflow-wrap: anywhere;
+        }
+
+        .ticket-reference-box {
+            margin-top: 25px;
+            padding: 18px;
+            background: #f1f6fa;
+            border-radius: 8px;
+            text-align: center;
+        }
+
+        .ticket-reference-box small {
+            display: block;
+            color: #777;
+            margin-bottom: 8px;
+        }
+
+        .ticket-reference-box strong {
+            color: #397DAA;
+            font-size: 17px;
+            overflow-wrap: anywhere;
+        }
+
+        .ticket-footer {
+            padding: 18px 25px;
+            background: #f8fafc;
+            text-align: center;
+            color: #777;
+            font-size: 12px;
+            border-top: 1px dashed #ccc;
+        }
+
+        .ticket-actions {
+            display: flex;
+            gap: 12px;
+            margin-top: 18px;
+        }
+
+        .ticket-actions button {
+            flex: 1;
+            padding: 13px;
+            border: none;
+            border-radius: 7px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .download-ticket-btn {
+            background: #397DAA;
+            color: white;
+        }
+
+        .close-ticket-btn {
+            background: #e8edf1;
+            color: #333;
+        }
+
+        /* MOBILE */
+
+        @media (max-width: 600px) {
+
+            .bookings-navbar {
+                padding: 15px 4%;
+            }
+
+            .bookings-logo {
+                font-size: 21px;
+            }
+
+            .back-to-events {
+                padding: 9px 12px;
+                font-size: 12px;
+            }
+
+            .my-bookings-section {
+                margin: 35px auto;
+            }
+
+            .bookings-heading h1 {
+                font-size: 25px;
+            }
+
+            .ticket-details {
+                grid-template-columns: 1fr 1fr;
+                gap: 15px;
+            }
+
+            .ticket-body {
+                padding: 18px;
+            }
+
+            .ticket-header {
+                padding: 20px;
+            }
+
+            .ticket-event-name {
+                font-size: 20px;
+            }
+        }
+        
+
+        /* PRINT SETTINGS */
+
+        @media print {
+
+            @page {
+                size: A4;
+                margin: 12mm;
+            }
+
+            body.printing * {
+                visibility: hidden !important;
+            }
+
+            body.printing .ticket-modal,
+            body.printing .ticket-modal * {
+                visibility: visible !important;
+            }
+
+            body.printing .ticket-modal {
+                display: block !important;
+                position: absolute;
+                inset: 0;
+                background: white;
+                padding: 0;
+                overflow: visible;
+            }
+
+            body.printing .ticket-wrapper {
+                max-width: 100%;
+            }
+
+            body.printing .digital-ticket {
+                box-shadow: none;
+                border: 1px solid #ddd;
+            }
+
+            body.printing .ticket-actions {
+                display: none !important;
+            }
+        }
+        
+
+    </style>
+
+</head>
+
+<body>
+
+    <!-- NAVBAR -->
+
+    <header class="bookings-navbar">
+
+        <a href="index.html" class="bookings-logo">
+            <img src="images/logo.jpg" alt="D Events Logo">
+        </a>
+
+        <a href="events.html" class="back-to-events">
+            ← Back to Events
+        </a>
+
+    </header>
+
+    <!-- BOOKINGS SECTION -->
+
+    <main class="my-bookings-section">
+
+        <div class="bookings-heading">
+
+            <h1>My Bookings</h1>
+
+            <p>
+                View your event bookings and access your digital tickets.
+            </p>
+
+        </div>
+
+        <div id="bookingsContainer" class="bookings-container">
+
+            <div class="booking-message">
+                Loading your bookings...
+            </div>
+
+        </div>
+
+    </main>
+
+
+    <!-- DIGITAL TICKET MODAL -->
+
+    <div class="ticket-modal" id="ticketModal">
+
+        <div class="ticket-wrapper">
+
+            <div class="digital-ticket" id="digitalTicket">
+
+                <div class="ticket-header">
+
+                    <h2>D EVENTS</h2>
+
+                    <p>OFFICIAL DIGITAL EVENT TICKET</p>
+
+                </div>
+
+                <div class="ticket-body">
+
+                    <img
+                        src=""
+                        alt="Event flyer"
+                        class="ticket-event-image"
+                        id="ticketImage"
+                        style="display: none;"
+                    >
+
+                    <h2 class="ticket-event-name" id="ticketEventName">
+                        Event Name
+                    </h2>
+
+                    <div class="ticket-details">
+
+                        <div class="ticket-detail">
+                            <small>Attendee</small>
+                            <strong id="ticketCustomer">-</strong>
+                        </div>
+
+                        <div class="ticket-detail">
+                            <small>Email</small>
+                            <strong id="ticketEmail">-</strong>
+                        </div>
+
+                        <div class="ticket-detail">
+                            <small>Event Date</small>
+                            <strong id="ticketDate">-</strong>
+                        </div>
+
+                        <div class="ticket-detail">
+                            <small>Event Time</small>
+                            <strong id="ticketTime">-</strong>
+                        </div>
+
+                        <div class="ticket-detail">
+                            <small>Location</small>
+                            <strong id="ticketLocation">-</strong>
+                        </div>
+
+                        <div class="ticket-detail">
+                            <small>Tickets Purchased</small>
+                            <strong id="ticketQuantity">-</strong>
+                        </div>
+
+                        <div class="ticket-detail">
+                            <small>Amount Paid</small>
+                            <strong id="ticketAmount">-</strong>
+                        </div>
+
+                        <div class="ticket-detail">
+                            <small>Payment Status</small>
+                            <strong>PAID</strong>
+                        </div>
+
+                    </div>
+
+                    <div class="ticket-reference-box">
+
+                        <small>BOOKING REFERENCE</small>
+
+                        <strong id="ticketReference">
+                            -
+                        </strong>
+
+                    </div>
+
+                </div>
+
+                <div class="ticket-footer">
+
+                    Thank you for booking with D Events.
+
+                    <br>
+
+                    Please present this ticket at the event entrance.
+
+                </div>
+
+            </div>
+
+
+            <div class="ticket-actions">
+
+                <button
+                    class="download-ticket-btn"
+                    id="downloadTicketBtn"
+                    type="button">
+
+                    Download / Print Ticket
+
+                </button>
+
+                <button
+                    class="close-ticket-btn"
+                    id="closeTicketBtn"
+                    type="button">
+
+                    Close
+
+                </button>
+
+            </div>
+
+        </div>
+
+    </div>
+
+
+    <!-- JAVASCRIPT -->
+
+    <script>
+
+        let currentBooking = null;
+
+        const bookingsContainer =
+            document.getElementById("bookingsContainer");
+
+        const ticketModal =
+            document.getElementById("ticketModal");
+
+
+        // SAFE HTML OUTPUT
+
+        function escapeHTML(value) {
+
+            return String(value ?? "").replace(/[&<>"']/g, function(char) {
+
+                const entities = {
+                    "&": "&amp;",
+                    "<": "&lt;",
+                    ">": "&gt;",
+                    '"': "&quot;",
+                    "'": "&#039;"
+                };
+
+                return entities[char];
+
+            });
+
+        }
+
+
+        // FORMAT DATE
+
+        function formatDate(value) {
+
+            if (!value) return "Not available";
+
+            const date = new Date(
+                /^\d{4}-\d{2}-\d{2}$/.test(value)
+                    ? value + "T00:00:00"
+                    : value
+            );
+
+            if (Number.isNaN(date.getTime())) {
+                return value;
+            }
+
+            return date.toLocaleDateString("en-NG", {
+                day: "numeric",
+                month: "long",
+                year: "numeric"
+            });
+
+        }
+
+
+        // FORMAT CURRENCY
+
+        function formatMoney(value) {
+
+            return "₦" + Number(value || 0).toLocaleString("en-NG");
+
+        }
+
+
+        // LOAD BOOKINGS
+
+        async function loadMyBookings() {
+
+            try {
+
+                const response = await fetch("/api/my-bookings", {
+                    method: "GET",
+                    credentials: "same-origin"
+                });
+
+                const data = await response.json();
+
+
+                if (response.status === 401) {
+
+                    bookingsContainer.innerHTML = `
+
+                        <div class="booking-empty">
+
+                            <h2>Login Required</h2>
+
+                            <p>
+                                Please log in to view your bookings.
+                            </p>
+
+                            <a href="index.html" class="event-btn">
+                                Return to Homepage
+                            </a>
+
+                        </div>
+
+                    `;
+
+                    return;
+
+                }
+
+
+                if (!response.ok || !data.success) {
+
+                    throw new Error(
+                        data.message || "Unable to load your bookings."
+                    );
+
+                }
+
+
+                const bookings = data.bookings || [];
+
+
+                if (bookings.length === 0) {
+
+                    bookingsContainer.innerHTML = `
+
+                        <div class="booking-empty">
+
+                            <h2>No Bookings Yet</h2>
+
+                            <p>
+                                You haven't booked any events yet.
+                                Discover an event and get your ticket!
+                            </p>
+
+                            <a href="events.html" class="event-btn">
+                                Explore Events
+                            </a>
+
+                        </div>
+
+                    `;
+
+                    return;
+
+                }
+
+
+                bookingsContainer.innerHTML = bookings.map(function(booking, index) {
+
+                    const status = String(
+                        booking.payment_status || "pending"
+                    ).toLowerCase();
+
+                    const validStatus = [
+                        "paid",
+                        "pending",
+                        "failed",
+                        "cancelled"
+                    ].includes(status) ? status : "pending";
+
+
+                    const eventImage = booking.event_image
+                        ? `<img src="${escapeHTML(booking.event_image)}"
+                                alt="Event flyer">`
+                        : "";
+
+
+                    const ticketButton = validStatus === "paid"
+                        ? `
+                            <button
+                                class="view-ticket-btn"
+                                type="button"
+                                data-ticket-index="${index}">
+
+                                View Digital Ticket
+
+                            </button>
+                        `
+                        : "";
+
+
+                    return `
+
+                        <div class="booking-card">
+
+                            ${eventImage}
+
+                            <div class="booking-card-content">
+
+                                <h2>
+                                    ${escapeHTML(booking.event_name || "Event")}
+                                </h2>
+
+                                <p class="booking-info">
+                                    <strong>Event Date:</strong>
+                                    ${escapeHTML(formatDate(booking.event_date))}
+                                </p>
+
+                                <p class="booking-info">
+                                    <strong>Location:</strong>
+                                    ${escapeHTML(booking.event_location || "Not available")}
+                                </p>
+
+                                <p class="booking-info">
+                                    <strong>Tickets:</strong>
+                                    ${Number(booking.quantity || 0)}
+                                </p>
+
+                                <p class="booking-info">
+                                    <strong>Ticket Price:</strong>
+                                    ${formatMoney(booking.unit_price)}
+                                </p>
+
+                                <p class="booking-info">
+                                    <strong>Total Amount:</strong>
+                                    ${formatMoney(booking.total_amount)}
+                                </p>
+
+                                <p class="booking-info booking-reference">
+                                    <strong>Booking Reference:</strong>
+                                    ${escapeHTML(booking.booking_reference)}
+                                </p>
+
+                                <p class="booking-info">
+                                    <strong>Booking Date:</strong>
+                                    ${escapeHTML(formatDate(booking.created_at))}
+                                </p>
+
+                                <span class="booking-status status-${validStatus}">
+                                    ${validStatus}
+                                </span>
+
+                                ${ticketButton}
+
+                            </div>
+
+                        </div>
+
+                    `;
+
+                }).join("");
+
+
+                // OPEN TICKET BUTTONS
+
+                document.querySelectorAll("[data-ticket-index]").forEach(function(button) {
+
+                    button.addEventListener("click", function() {
+
+                        const index = Number(
+                            button.dataset.ticketIndex
+                        );
+
+                        const booking = bookings[index];
+
+                        if (booking && booking.payment_status === "paid") {
+
+                            openDigitalTicket(booking);
+
+                        }
+
+                    });
+
+                });
+
+
+            } catch (error) {
+
+                console.error("My bookings error:", error);
+
+                bookingsContainer.innerHTML = `
+
+                    <div class="booking-empty">
+
+                        <h2>Unable to Load Bookings</h2>
+
+                        <p>${escapeHTML(error.message)}</p>
+
+                        <button
+                            class="event-btn"
+                            onclick="loadMyBookings()">
+
+                            Try Again
+
+                        </button>
+
+                    </div>
+
+                `;
+
+            }
+
+        }
+
+
+        // OPEN DIGITAL TICKET
+
+        function openDigitalTicket(booking) {
+
+            if (booking.payment_status !== "paid") {
+                return;
+            }
+
+            currentBooking = booking;
+
+
+            document.getElementById("ticketEventName").textContent =
+                booking.event_name || "Event";
+
+
+            document.getElementById("ticketCustomer").textContent =
+                booking.customer_name || "Customer";
+
+
+            document.getElementById("ticketEmail").textContent =
+                booking.customer_email || "Not available";
+
+
+            document.getElementById("ticketDate").textContent =
+                formatDate(booking.event_date);
+
+
+            document.getElementById("ticketTime").textContent =
+                booking.event_time || "Not specified";
+
+
+            document.getElementById("ticketLocation").textContent =
+                booking.event_location || "Not available";
+
+
+            document.getElementById("ticketQuantity").textContent =
+                Number(booking.quantity || 0);
+
+
+            document.getElementById("ticketAmount").textContent =
+                formatMoney(booking.total_amount);
+
+
+            document.getElementById("ticketReference").textContent =
+                booking.booking_reference || "Unavailable";
+
+
+            const image = document.getElementById("ticketImage");
+
+            if (booking.event_image) {
+
+                image.src = booking.event_image;
+                image.style.display = "block";
+
+            } else {
+
+                image.style.display = "none";
+
+            }
+
+
+            ticketModal.classList.add("active");
+
+            document.body.style.overflow = "hidden";
+
+        }
+
+
+        // CLOSE DIGITAL TICKET
+
+        function closeDigitalTicket() {
+
+            ticketModal.classList.remove("active");
+
+            document.body.style.overflow = "";
+
+        }
+
+
+        document.getElementById("closeTicketBtn")
+            .addEventListener("click", closeDigitalTicket);
+
+
+        ticketModal.addEventListener("click", function(event) {
+
+            if (event.target === ticketModal) {
+                closeDigitalTicket();
+            }
+
+        });
+
+
+        document.addEventListener("keydown", function(event) {
+
+            if (event.key === "Escape") {
+                closeDigitalTicket();
+            }
+
+        });
+
+
+        // DOWNLOAD / PRINT TICKET
+
+        document.getElementById("downloadTicketBtn")
+            .addEventListener("click", function() {
+
+                if (!currentBooking ||
+                    currentBooking.payment_status !== "paid") {
+                    return;
+                }
+
+                document.body.classList.add("printing");
+
+                window.print();
+
+            });
+
+
+        // RESTORE PAGE AFTER PRINTING
+
+        window.addEventListener("afterprint", function() {
+
+            document.body.classList.remove("printing");
+
+        });
+
+
+        // START
+
+        loadMyBookings();
+
+    </script>
+
+</body>
+
+</html>

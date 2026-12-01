@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>D Events | Admin Dashboard</title>
+
+    <link rel="stylesheet" href="css/admin.css">
+</head>
+
+<body class="admin-page">
+
+    <!-- ADMIN SIDEBAR -->
+    <aside class="admin-sidebar" id="adminSidebar">
+
+        <div class="admin-logo">
+            <a href="index.html">
+                <img src="images/logo.jpg" alt="D Events Logo">
+            </a>
+            <span>ADMIN PANEL</span>
+        </div>
+
+        <nav class="admin-nav">
+
+            <p class="nav-heading">MAIN MENU</p>
+
+            <a href="#overview" class="admin-nav-link active">
+                <span>▦</span>
+                Overview
+            </a>
+
+            <a href="#users" class="admin-nav-link">
+                <span>♙</span>
+                Users
+            </a>
+
+            <a href="#events" class="admin-nav-link">
+                <span>▣</span>
+                Events
+            </a>
+
+            <a href="#bookings" class="admin-nav-link">
+                <span>▤</span>
+                Bookings
+            </a>
+
+            <a href="#payments" class="admin-nav-link">
+                <span>▧</span>
+                Payments
+            </a>
+
+            <a href="#analytics" class="admin-nav-link">
+                <span>▥</span>
+                Analytics
+            </a>
+
+            <p class="nav-heading settings-heading">OTHER</p>
+
+            <a href="#settings" class="admin-nav-link">
+                <span>⚙</span>
+                Settings
+            </a>
+
+        </nav>
+
+        <div class="admin-sidebar-bottom">
+
+            <a href="index.html" class="back-to-website">
+                ← Back to Website
+            </a>
+
+            <button id="adminLogoutButton" class="admin-logout">
+                Log Out
+            </button>
+
+        </div>
+
+    </aside>
+
+
+    <!-- MAIN CONTENT -->
+    <main class="admin-main">
+
+        <!-- TOP HEADER -->
+        <header class="admin-header">
+
+            <div class="admin-header-left">
+                <button id="adminMenuToggle" class="admin-menu-toggle">
+                    ☰
+                </button>
+
+                <div>
+                    <h1>Admin Dashboard</h1>
+                    <p>Manage and monitor your D Events platform.</p>
+                </div>
+            </div>
+
+            <div class="admin-header-right">
+
+                <div class="admin-welcome">
+                    <span>Administrator</span>
+                    <strong id="adminName">Loading...</strong>
+                </div>
+
+                <div class="admin-avatar" id="adminAvatar">
+                    A
+                </div>
+
+            </div>
+
+        </header>
+
+
+        <!-- DASHBOARD CONTENT -->
+        <div class="admin-content">
+
+
+            <!-- OVERVIEW SECTION -->
+            <section id="overview" class="admin-section">
+
+                <div class="section-title">
+                    <div>
+                        <h2>Overview</h2>
+                        <p>Here's what's happening on your platform.</p>
+                    </div>
+                </div>
+
+
+                <!-- STATISTICS CARDS -->
+                <div class="admin-stats-grid">
+
+                    <div class="admin-stat-card">
+                        <div class="stat-icon users-icon">♙</div>
+                        <div>
+                            <p>Total Users</p>
+                            <h3 id="totalUsers">--</h3>
+                            <span>Registered accounts</span>
+                        </div>
+                    </div>
+
+
+                    <div class="admin-stat-card">
+                        <div class="stat-icon events-icon">▣</div>
+                        <div>
+                            <p>Total Events</p>
+                            <h3 id="totalEvents">--</h3>
+                            <span>Events on the platform</span>
+                        </div>
+                    </div>
+
+
+                    <div class="admin-stat-card">
+                        <div class="stat-icon bookings-icon">▤</div>
+                        <div>
+                            <p>Total Bookings</p>
+                            <h3 id="totalBookings">--</h3>
+                            <span>Ticket reservations</span>
+                        </div>
+                    </div>
+
+
+                    <div class="admin-stat-card">
+                        <div class="stat-icon revenue-icon">₦</div>
+                        <div>
+                            <p>Total Revenue</p>
+                            <h3 id="totalRevenue">--</h3>
+                            <span>Successful payments</span>
+                        </div>
+                    </div>
+
+                </div>
+
+
+                <!-- RECENT ACTIVITY -->
+                <div class="admin-panel">
+
+                    <div class="panel-heading">
+                        <div>
+                            <h3>Recent Activity</h3>
+                            <p>Latest activity across D Events.</p>
+                        </div>
+                    </div>
+
+                    <div class="admin-table-wrapper">
+
+                        <table class="admin-table">
+
+                            <thead>
+                                <tr>
+                                    <th>Activity</th>
+                                    <th>User</th>
+                                    <th>Date</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+
+                            <tbody id="recentActivityBody">
+
+                                <tr>
+                                    <td colspan="4" class="empty-table">
+                                        Activity will appear here once connected.
+                                    </td>
+                                </tr>
+
+                            </tbody>
+
+                        </table>
+
+                    </div>
+
+                </div>
+
+            </section>
+
+            
+            <!-- USERS SECTION -->
+            <section id="users" class="admin-section">
+
+                <div class="section-title">
+                    <div>
+                        <h2>User Management</h2>
+                        <p>View and manage registered accounts.</p>
+                    </div>
+                </div>
+
+                <div class="admin-panel">
+
+                    <!-- USER SEARCH -->
+                    <div class="admin-search">
+
+                        <input
+                            type="search"
+                            id="userSearch"
+                            placeholder="Search users by name or email..."
+                            autocomplete="off"
+                        >
+
+                        <button type="button" id="userSearchButton">
+                            Search
+                        </button>
+
+                    </div>
+
+                    <!-- USERS TABLE -->
+                    <div class="admin-table-wrapper">
+
+                        <table class="admin-table">
+
+                            <thead>
+                                <tr>
+                                    <th>Name</th>
+                                    <th>Email</th>
+                                    <th>Role</th>
+                                    <th>Account Status</th>
+                                    <th>Date Joined</th>
+                                    <th>Total Bookings</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+
+                            <tbody id="usersTableBody">
+
+                                <tr>
+                                    <td colspan="6" class="empty-table">
+                                        Loading registered users...
+                                    </td>
+                                </tr>
+
+                            </tbody>
+
+                        </table>
+
+                    </div>
+
+                </div>
+
+            </section>
+
+            <!-- USER DETAILS MODAL -->
+            <div class="admin-modal-overlay" id="userDetailsModal">
+
+                <div class="admin-modal">
+
+                    <div class="admin-modal-header">
+                        <div>
+                            <h2>User Details</h2>
+                            <p>Registered account information and booking history.</p>
+                        </div>
+
+                        <button type="button" id="closeUserDetails" class="admin-modal-close">
+                            &times;
+                        </button>
+                    </div>
+
+                    <div class="admin-user-details" id="userDetailsContent">
+
+                        <p class="empty-table">Select a user to view their details.</p>
+
+                    </div>
+
+                    <div class="admin-modal-footer">
+                        <button type="button" id="closeUserDetailsButton">
+                            Close
+                        </button>
+                    </div>
+
+                </div>
+
+            </div>
+
+
+            <!-- EVENTS SECTION -->
+            <section id="events" class="admin-section">
+
+                <div class="section-title">
+                    <div>
+                        <h2>Event Management</h2>
+                        <p>Monitor and manage events created on the platform.</p>
+                    </div>
+
+                    <div class="admin-search">
+                        <input
+                            type="text"
+                            id="eventSearch"
+                            placeholder="Search events or organizers..."
+                        >
+
+                        <button type="button" id="eventSearchButton">
+                            Search
+                        </button>
+                    </div>
+                </div>
+
+                <div class="admin-panel">
+
+                    <div class="admin-table-wrapper">
+
+                        <table class="admin-table">
+
+                            <thead>
+                                <tr>
+                                    <th>Event</th>
+                                    <th>Organizer</th>
+                                    <th>Date</th>
+                                    <th>Price</th>
+                                    <th>Tickets</th>
+                                    <th>Action</th>
+                                </tr>
+                            </thead>
+
+                            <tbody id="eventsTableBody">
+                                <tr>
+                                    <td colspan="6" class="empty-table">
+                                        Event records will appear here.
+                                    </td>
+                                </tr>
+                            </tbody>
+
+                        </table>
+
+                    </div>
+
+                </div>
+
+            </section>
+
+
+            <!-- BOOKINGS SECTION -->
+            <section id="bookings" class="admin-section">
+
+                <div class="section-title">
+                    <div>
+                        <h2>Booking Management</h2>
+                        <p>Monitor ticket bookings and payment activity across D Events.</p>
+                    </div>
+
+                    <div class="admin-search">
+                        <input
+                            type="text"
+                            id="bookingSearch"
+                            placeholder="Search reference, buyer or event..."
+                        >
+                        <button type="button" id="bookingSearchButton">
+                            Search
+                        </button>
+                    </div>
+                </div>
+
+                <div class="admin-panel">
+
+                    <div class="admin-table-wrapper">
+
+                        <table class="admin-table">
+
+                            <thead>
+                                <tr>
+                                    <th>Reference</th>
+                                    <th>Customer</th>
+                                    <th>Event</th>
+                                    <th>Quantity</th>
+                                    <th>Amount</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+
+                            <tbody id="bookingsTableBody">
+                                <tr>
+                                    <td colspan="6" class="empty-table">
+                                        Booking records will appear here.
+                                    </td>
+                                </tr>
+                            </tbody>
+
+                        </table>
+
+                    </div>
+
+                </div>
+
+            </section>
+
+
+            <!-- PAYMENTS SECTION -->
+            <section id="payments" class="admin-section">
+
+                <div class="section-title">
+                    <div>
+                        <h2>Payment Management</h2>
+                        <p>Monitor completed transactions and payment records across D Events.</p>
+                    </div>
+
+                    <div class="admin-search">
+                        <input
+                            type="text"
+                            id="paymentSearch"
+                            placeholder="Search reference, customer or event..."
+                        >
+
+                        <button type="button" id="paymentSearchButton">
+                            Search
+                        </button>
+                    </div>
+                </div>
+
+                <div class="admin-panel">
+
+                    <div class="admin-table-wrapper">
+
+                        <table class="admin-table">
+
+                            <thead>
+                                <tr>
+                                    <th>Booking Reference</th>
+                                    <th>Customer</th>
+                                    <th>Event</th>
+                                    <th>Amount Paid</th>
+                                    <th>Payment Reference</th>
+                                    <th>Payment Date</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+
+                            <tbody id="paymentsTableBody">
+                                <tr>
+                                    <td colspan="7" class="empty-table">
+                                        Payment records will appear here.
+                                    </td>
+                                </tr>
+                            </tbody>
+
+                        </table>
+
+                    </div>
+
+                </div>
+
+            </section>
+
+
+            <!-- ANALYTICS SECTION -->
+            <section id="analytics" class="admin-section">
+
+                <div class="section-title">
+                    <div>
+                        <h2>Analytics & Reports</h2>
+                        <p>Track revenue, ticket sales and event performance across D Events.</p>
+                    </div>
+                </div>
+
+                <!-- ANALYTICS SUMMARY CARDS -->
+                <div class="analytics-summary">
+
+                    <div class="analytics-stat-card">
+                        <div class="analytics-stat-icon">₦</div>
+                        <div>
+                            <p>Total Revenue</p>
+                            <h3 id="analyticsTotalRevenue">₦0.00</h3>
+                        </div>
+                    </div>
+
+                    <div class="analytics-stat-card">
+                        <div class="analytics-stat-icon">🎟</div>
+                        <div>
+                            <p>Tickets Sold</p>
+                            <h3 id="analyticsTicketsSold">0</h3>
+                        </div>
+                    </div>
+
+                    <div class="analytics-stat-card">
+                        <div class="analytics-stat-icon">✓</div>
+                        <div>
+                            <p>Completed Bookings</p>
+                            <h3 id="analyticsCompletedBookings">0</h3>
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- REVENUE AND TICKET CHARTS -->
+                <div class="analytics-charts">
+
+                    <div class="admin-panel analytics-chart-panel">
+                        <div class="analytics-panel-heading">
+                            <h3>Monthly Revenue</h3>
+                            <p>Revenue generated over the last six months</p>
+                        </div>
+
+                        <div id="analyticsMonthlyRevenueChart" class="analytics-chart">
+                            <p class="empty-table">Monthly revenue data will appear here.</p>
+                        </div>
+                    </div>
+
+                    <div class="admin-panel analytics-chart-panel">
+                        <div class="analytics-panel-heading">
+                            <h3>Monthly Ticket Sales</h3>
+                            <p>Tickets sold over the last six months</p>
+                        </div>
+
+                        <div id="analyticsTicketSalesChart" class="analytics-chart">
+                            <p class="empty-table">Ticket sales data will appear here.</p>
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- TOP PERFORMING EVENTS -->
+                <div class="admin-panel analytics-top-events">
+
+                    <div class="analytics-panel-heading">
+                        <h3>Top Performing Events</h3>
+                        <p>Events ranked by revenue generated</p>
+                    </div>
+
+                    <div class="admin-table-wrapper">
+                        <table class="admin-table">
+
+                            <thead>
+                                <tr>
+                                    <th>Event Name</th>
+                                    <th>Category</th>
+                                    <th>Tickets Sold</th>
+                                    <th>Revenue Generated</th>
+                                </tr>
+                            </thead>
+
+                            <tbody id="analyticsTopEventsBody">
+                                <tr>
+                                    <td colspan="4" class="empty-table">
+                                        Event performance data will appear here.
+                                    </td>
+                                </tr>
+                            </tbody>
+
+                        </table>
+                    </div>
+
+                </div>
+
+            </section>
+
+
+            <!-- SETTINGS SECTION -->
+            <section id="settings" class="admin-section">
+
+                <div class="section-title">
+                    <div>
+                        <h2>Administrator Settings</h2>
+                        <p>Manage your administrative preferences.</p>
+                    </div>
+                </div>
+
+                <div class="admin-panel settings-panel">
+
+                    <h3>Administrator Account</h3>
+
+                    <div class="settings-item">
+                        <span>Administrator Name</span>
+                        <strong id="settingsAdminName">Loading...</strong>
+                    </div>
+
+                    <div class="settings-item">
+                        <span>Email Address</span>
+                        <strong id="settingsAdminEmail">Loading...</strong>
+                    </div>
+
+                    <div class="settings-item">
+                        <span>Account Role</span>
+                        <strong class="admin-role-badge">Administrator</strong>
+                    </div>
+
+                </div>
+
+            </section>
+
+
+        </div>
+
+        <footer class="admin-footer">
+            <p>© 2026 D Events. Administrator Dashboard.</p>
+        </footer>
+
+    </main>
+
+
+    <script src="js/admin.js"></script>
+
+</body>
+</html>

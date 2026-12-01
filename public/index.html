@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>D Events | Discover Amazing Events</title>
+
+    <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body>
+
+    <!-- HEADER -->
+    <header class="header">
+
+        <div class="logo">
+            <a href="index.html">
+                <img src="images/logo.jpg" alt="D Events Logo">
+            </a>
+        </div>
+
+        <nav class="navbar" id="navbar">
+            <a href="index.html" class="active">Home</a>
+            <a href="events.html">Discover Events</a>
+            <a href="create-event.html">Create Event</a>
+            <a href="dashboard.html">Dashboard</a>
+            <a href="about.html">About Us</a>
+        </nav>
+
+        <!-- PROFILE MENU -->
+        <div class="profile-menu">
+
+        <button class="profile-toggle" id="profileToggle"
+            aria-label="Account menu" aria-expanded="false">
+
+            <svg viewBox="0 0 24 24" width="24" height="24"
+                fill="none" stroke="currentColor"
+                stroke-width="1.8" stroke-linecap="round"
+                stroke-linejoin="round">
+
+                <circle cx="12" cy="8" r="4"></circle>
+                <path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"></path>
+
+            </svg>
+
+        </button>
+
+        <div class="profile-dropdown" id="profileDropdown">
+
+            <!-- OPTIONS FOR LOGGED-OUT USERS -->
+
+            <div id="loggedOutOptions">
+
+                <button type="button" data-auth-open="login">
+                    Log In
+                </button>
+
+                <button type="button" data-auth-open="signup">
+                    Sign Up
+                </button>
+
+            </div>
+
+
+            <!-- OPTIONS FOR LOGGED-IN USERS -->
+
+            <div id="loggedInOptions" hidden>
+
+                <div class="profile-user-info">
+
+                    <h4 id="profileUserName">User Name</h4>
+
+                    <p id="profileUserEmail">user@email.com</p>
+
+                </div>
+
+                <a href="my-bookings.html" class="profile-dropdown-link">
+                    My Bookings
+                </a>
+
+                <button type="button" id="logoutButton">
+                    Log Out
+                </button>
+
+            </div>
+
+        </div>
+
+        <button class="menu-toggle" id="menuToggle">
+            ☰
+        </button>
+
+    </header>
+
+    <!-- HERO SECTION -->
+    <section class="hero">
+
+        <div class="hero-content">
+
+            <span class="hero-tag">YOUR EVENTS. YOUR EXPERIENCES.</span>
+
+            <h1>
+                Discover Events.
+                <span>Create Memories.</span>
+            </h1>
+
+            <p>
+                Find exciting events around you, connect with people
+                and experience moments worth remembering.
+            </p>
+
+            <div class="hero-buttons">
+
+                <a href="events.html" class="primary-btn">
+                    Explore Events
+                </a>
+
+                <a href="create-event.html" class="secondary-btn">
+                    Create an Event
+                </a>
+
+            </div>
+
+        </div>
+
+
+        <!-- HERO IMAGE SLIDER -->
+        <div class="hero-image">
+
+            <div class="hero-slider">
+
+                <!-- SLIDE 1 -->
+                <div class="hero-slide active">
+                    <img src="images/hero-slide-1.jpg" alt="Live music concert">
+                </div>
+
+                <!-- SLIDE 2 -->
+                <div class="hero-slide">
+                    <img src="images/hero-slide-2.jpg" alt="Business conference">
+                </div>
+
+                <!-- SLIDE 3 -->
+                <div class="hero-slide">
+                    <img src="images/hero-slide-3.jpg" alt="Social celebration">
+                </div>
+
+            </div>
+
+
+            <!-- SLIDE TEXT -->
+            <div class="hero-image-text">
+                <span>EXPERIENCE MORE</span>
+                <h2>There's an event for everyone.</h2>
+            </div>
+
+
+            <!-- SLIDER CONTROLS -->
+            <button class="hero-prev" aria-label="Previous slide">
+                &#10094;
+            </button>
+
+            <button class="hero-next" aria-label="Next slide">
+                &#10095;
+            </button>
+
+
+            <!-- SLIDE INDICATORS -->
+            <div class="hero-indicators">
+
+                <button class="active" aria-label="Go to slide 1"></button>
+
+                <button aria-label="Go to slide 2"></button>
+
+                <button aria-label="Go to slide 3"></button>
+
+            </div>
+
+        </div>
+
+    </section>
+
+    <!-- EVENT SEARCH -->
+    <section class="search-section">
+
+        <div class="search-container">
+
+            <div class="search-input">
+                <label>What are you looking for?</label>
+                <input type="search"
+                    placeholder="Search events, concerts, conferences...">
+            </div>
+
+            <div class="search-input">
+                <label>Location</label>
+                <input type="text" placeholder="Enter a city or location">
+            </div>
+
+            <button class="search-btn">
+                Search Events
+            </button>
+
+        </div>
+
+    </section>
+
+    <!-- CATEGORIES -->
+    <section class="categories section-padding">
+
+        <div class="section-heading">
+            <div>
+                <span>EXPLORE</span>
+                <h2>Browse Categories</h2>
+            </div>
+
+            <a href="events.html">View All Events →</a>
+        </div>
+
+        <div class="category-grid">
+
+            <a href="events.html" class="category-card">
+                <div class="category-icon">
+                    <img src="icons/music-note.png" alt="Music">
+                </div>
+                <h3>Music</h3>
+            </a>
+
+            <a href="events.html" class="category-card">
+                <div class="category-icon">
+                    <img src="icons/laptop.png" alt="Technology">
+                </div>
+                <h3>Technology</h3>
+            </a>
+
+            <a href="events.html" class="category-card">
+                <div class="category-icon">
+                    <img src="icons/briefcase.png" alt="briefcase">
+                </div>
+                <h3>Business</h3>
+            </a>
+
+            <a href="events.html" class="category-card">
+                <div class="category-icon">
+                    <img src="icons/graduation.png" alt="graduation hat">
+                </div>
+                <h3>Education</h3>
+            </a>
+
+            <a href="events.html" class="category-card">
+                <div class="category-icon">
+                    <img src="icons/basketball.png" alt="sports">
+                </div>
+                <h3>Sports</h3>
+            </a>
+
+            <a href="events.html" class="category-card">
+                <div class="category-icon">
+                    <img src="icons/painting-pallete.png" alt="art">
+                </div>
+                <h3>Arts & Culture</h3>
+            </a>
+
+        </div>
+
+    </section>
+
+    <!-- FEATURED EVENTS -->
+    <section class="featured-events section-padding">
+
+        <div class="section-heading">
+            <div>
+                <span>DON'T MISS OUT</span>
+                <h2>Featured Events</h2>
+            </div>
+
+            <a href="events.html">Explore All →</a>
+        </div>
+        <div class="events-grid" id="featuredEvents">
+
+        <!-- JavaScript will display event cards here -->
+
+        </div>
+
+    </section>
+
+    
+
+
+    <!-- ORGANIZER SECTION -->
+    <section class="organizer-section" id="about">
+
+        <div class="organizer-content">
+
+            <span>FOR EVENT ORGANIZERS</span>
+
+            <h2>Have an event in mind?</h2>
+
+            <p>
+                Bring your ideas to life. Create your event,
+                reach your audience and sell tickets with D Events.
+            </p>
+
+            <a href="create-event.html" class="organizer-btn">
+                Start Creating Events
+            </a>
+
+        </div>
+
+    </section>
+
+    <!-- FOOTER -->
+    <footer class="footer">
+
+        <div class="footer-content">
+
+            <div class="footer-brand">
+                <img src="images/logo.jpg" alt="D Events Logo">
+                <p>Discover. Create. Experience.</p>
+            </div>
+
+            <div class="footer-links">
+                <h3>Explore</h3>
+                <a href="events.html">Discover Events</a>
+                <a href="create-event.html">Create Event</a>
+            </div>
+
+            <div class="footer-links">
+                <h3>Account</h3>
+                <a href="login.html">Log In</a>
+                <a href="register.html">Sign Up</a>
+            </div>
+
+            <div class="footer-links">
+                <h3>Information</h3>
+                <a href="about.html">About Us</a>
+                <a href="admin.html">Admin</a>
+            </div>
+
+        </div>
+
+        <div class="footer-bottom">
+            <p>© 2026 D Events. All rights reserved.</p>
+        </div>
+
+    </footer>
+
+    
+    
+    <!-- ANIMATED LOGIN / SIGNUP MODAL -->
+    <div class="auth-modal" id="authModal">
+
+        <div class="auth-container" id="authContainer">
+
+            <!-- FORM SECTION -->
+            <div class="auth-forms-panel">
+
+                <button class="close-auth-modal" id="closeAuthModal">
+                    &times;
+                </button>
+
+                <!-- LOGIN FORM -->
+                <form id="loginForm" class="auth-form">
+
+                    <div class="auth-logo">
+                        <img src="images/logo.jpg" alt="D Events">
+                    </div>
+
+                    <h2>Welcome Back</h2>
+
+                    <p class="auth-description">
+                        Log in to continue to D Events.
+                    </p>
+
+                    <div class="auth-input-group">
+                        <label for="loginEmail">Email Address</label>
+                        <input type="email" id="loginEmail"
+                            placeholder="Enter your email" required>
+                    </div>
+
+                    <div class="auth-input-group">
+                        <label for="loginPassword">Password</label>
+                        <input type="password" id="loginPassword"
+                            placeholder="Enter your password" required>
+                    </div>
+
+                    <button type="submit" class="auth-submit-btn">
+                        Log In
+                    </button>
+
+                    <div class="auth-divider">
+                        <span>OR</span>
+                    </div>
+
+                    <div class="auth-social-options">
+
+                        <button type="button" class="auth-social-btn">
+                            <img src="icons/telephone.png" alt="Phone">
+                            <span>Continue with phone number</span>
+                        </button>
+
+                        <button type="button" class="auth-social-btn google-login-btn">
+                            <img src="icons/google.png" alt="Google">
+                            <span>Continue with Google</span>
+                        </button>
+
+                        <button type="button" class="auth-social-btn">
+                            <img src="icons/facebook.png" alt="Facebook">
+                            <span>Continue with Facebook</span>
+                        </button>
+
+                        <button type="button" class="auth-social-btn">
+                            <img src="icons/apple.png" alt="Apple">
+                            <span>Continue with Apple</span>
+                        </button>
+
+                    </div>
+
+                    <p class="auth-switch">
+                        Don't have an account?
+                        <button type="button" id="showSignup">Sign Up</button>
+                    </p>
+
+                </form>
+
+
+                <!-- SIGNUP FORM -->
+                <form id="signupForm" class="auth-form hidden">
+
+                    <div class="auth-logo">
+                        <img src="images/logo.jpg" alt="D Events">
+                    </div>
+
+                    <h2>Create Account</h2>
+
+                    <p class="auth-description">
+                        Join D Events and discover amazing experiences.
+                    </p>
+
+                    <div class="auth-input-group">
+                        <label for="signupName">Full Name</label>
+                        <input type="text" id="signupName"
+                            placeholder="Enter your full name" required>
+                    </div>
+
+                    <div class="auth-input-group">
+                        <label for="signupEmail">Email Address</label>
+                        <input type="email" id="signupEmail"
+                            placeholder="Enter your email" required>
+                    </div>
+
+                    <div class="auth-input-group">
+                        <label for="signupPassword">Password</label>
+                        <input type="password" id="signupPassword"
+                            placeholder="Create a password"
+                            minlength="8" required>
+                    </div>
+
+                    <div class="auth-input-group">
+                        <label for="confirmPassword">Confirm Password</label>
+                        <input type="password" id="confirmPassword"
+                            placeholder="Confirm your password"
+                            minlength="8" required>
+                    </div>
+
+                    <button type="submit" class="auth-submit-btn">
+                        Create Account
+                    </button>
+
+                    <div class="auth-divider">
+                        <span>OR</span>
+                    </div>
+
+                    <div class="auth-social-options">
+
+                        <button type="button" class="auth-social-btn google-login-btn">
+                            <img src="icons/google.png" alt="Google">
+                            <span>Continue with Google</span>
+                        </button>
+
+
+                        <button type="button" class="auth-social-btn">
+                            <img src="icons/facebook.png" alt="Facebook">
+                            <span>Continue with Facebook</span>
+                        </button>
+
+                    </div>
+
+                    <p class="auth-switch">
+                        Already have an account?
+                        <button type="button" id="showLogin">Log In</button>
+                    </p>
+
+                </form>
+
+            </div>
+
+
+            <!-- ORIGINAL ANIMATED WELCOME PANEL -->
+            <div class="auth-welcome-panel">
+
+                <div class="welcome-content">
+
+                    <h2 id="welcomeTitle">Hello, Welcome!</h2>
+
+                    <p id="welcomeText">
+                        Don't have an account yet?
+                        Create one and start discovering amazing events.
+                    </p>
+
+                    <button type="button" id="welcomeSwitch">
+                        Sign Up
+                    </button>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+    <script src="js/script.js"></script>
+    
+</body>
+</html>

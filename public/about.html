@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>D Events | Discover Amazing Events</title>
+
+    <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body>
+
+    <!-- HEADER -->
+    <header class="header">
+
+        <div class="logo">
+            <a href="index.html">
+                <img src="images/logo.jpg" alt="D Events Logo">
+            </a>
+        </div>
+
+        <nav class="navbar" id="navbar">
+            <a href="index.html" class=>Home</a>
+            <a href="events.html">Discover Events</a>
+            <a href="create-event.html">Create Event</a>
+            <a href="dashboard.html">Dashboard</a>
+            <a href="about.html" class="active">About Us</a>
+        </nav>
+
+        <!-- PROFILE MENU -->
+        <div class="profile-menu">
+
+        <button class="profile-toggle" id="profileToggle"
+            aria-label="Account menu" aria-expanded="false">
+
+            <svg viewBox="0 0 24 24" width="24" height="24"
+                fill="none" stroke="currentColor"
+                stroke-width="1.8" stroke-linecap="round"
+                stroke-linejoin="round">
+
+                <circle cx="12" cy="8" r="4"></circle>
+                <path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"></path>
+
+            </svg>
+
+        </button>
+
+        <div class="profile-dropdown" id="profileDropdown">
+
+            <!-- OPTIONS FOR LOGGED-OUT USERS -->
+
+            <div id="loggedOutOptions">
+
+                <button type="button" data-auth-open="login">
+                    Log In
+                </button>
+
+                <button type="button" data-auth-open="signup">
+                    Sign Up
+                </button>
+
+            </div>
+
+
+            <!-- OPTIONS FOR LOGGED-IN USERS -->
+
+            <div id="loggedInOptions" hidden>
+
+                <div class="profile-user-info">
+
+                    <h4 id="profileUserName">User Name</h4>
+
+                    <p id="profileUserEmail">user@email.com</p>
+
+                </div>
+
+                <a href="my-bookings.html" class="profile-dropdown-link">
+                    My Bookings
+                </a>
+
+                <button type="button" id="logoutButton">
+                    Log Out
+                </button>
+
+            </div>
+
+        </div>
+
+        <button class="menu-toggle" id="menuToggle">
+            ☰
+        </button>
+
+    </header>
+
+
+    <!-- ABOUT HERO -->
+    <section class="about-hero">
+
+        <div class="about-hero-content">
+
+            <span class="about-label">GET TO KNOW US</span>
+
+            <h1>
+                Bringing People Together
+                Through <span>Experiences.</span>
+            </h1>
+
+            <p>
+                Discover the story behind D Events and our vision
+                for making event discovery, organization and ticket
+                booking easier for everyone.
+            </p>
+
+            <a href="events.html" class="about-hero-btn">
+                Explore Events
+            </a>
+
+        </div>
+
+        <div class="about-hero-decoration">
+            <div class="about-circle circle-one"></div>
+            <div class="about-circle circle-two"></div>
+            <div class="about-circle circle-three"></div>
+        </div>
+
+    </section>
+
+
+    <!-- OUR STORY -->
+    <section class="about-story-section">
+
+        <div class="about-section-heading">
+            <span>OUR JOURNEY</span>
+            <h2>The Story Behind <span>D Events</span></h2>
+
+            <p>
+                Every great idea starts somewhere. Here's how
+                D Events began and the vision that continues
+                to drive its development.
+            </p>
+        </div>
+
+        <div class="about-story-content">
+
+            <div class="about-story-intro">
+                <h3>From an Academic Project to a Business Vision</h3>
+
+                <p>
+                    D Events began in early 2026, inspired by a personal
+                    interest in events and the opportunities technology
+                    creates to connect people.
+                </p>
+
+                <p>
+                    What initially started as an academic project gradually
+                    developed into a bigger idea: creating a platform that
+                    makes it easier for people to discover events, while
+                    giving organizers convenient tools to create and manage
+                    their own events.
+                </p>
+
+                <p>
+                    As the project developed, so did its potential.
+                    The vision grew beyond an academic requirement into
+                    a business idea with the ambition of making event
+                    experiences more accessible and better organized.
+                </p>
+
+                <p>
+                    Today, D Events continues to grow with a clear purpose:
+                    bringing event discovery, ticket booking and event
+                    management together in one convenient platform.
+                </p>
+            </div>
+
+            <div class="about-timeline">
+
+                <div class="timeline-item">
+                    <div class="timeline-dot"></div>
+
+                    <div class="timeline-content">
+                        <span>EARLY 2026</span>
+                        <h3>The Beginning</h3>
+                        <p>
+                            An interest in events inspired the idea
+                            that would eventually become D Events.
+                        </p>
+                    </div>
+                </div>
+
+                <div class="timeline-item">
+                    <div class="timeline-dot"></div>
+
+                    <div class="timeline-content">
+                        <span>THE DEVELOPMENT</span>
+                        <h3>An Academic Project</h3>
+                        <p>
+                            The idea took shape as a practical project
+                            focused on event discovery and management.
+                        </p>
+                    </div>
+                </div>
+
+                <div class="timeline-item">
+                    <div class="timeline-dot"></div>
+
+                    <div class="timeline-content">
+                        <span>THE NEXT CHAPTER</span>
+                        <h3>A Business Vision</h3>
+                        <p>
+                            The project evolved into an opportunity
+                            to build a platform with real-world value.
+                        </p>
+                    </div>
+                </div>
+
+                <div class="timeline-item">
+                    <div class="timeline-dot"></div>
+
+                    <div class="timeline-content">
+                        <span>LOOKING AHEAD</span>
+                        <h3>Building the Future</h3>
+                        <p>
+                            Continuing to develop a convenient space
+                            for discovering, creating and experiencing events.
+                        </p>
+                    </div>
+                </div>
+
+            </div>
+
+        </div>
+
+    </section>
+
+
+    <!-- WHO WE ARE -->
+    <section class="about-who-section">
+
+        <div class="about-who-content">
+
+            <div class="about-who-text">
+
+                <span class="about-small-label">WHO WE ARE</span>
+
+                <h2>More Than Just an Event Platform.</h2>
+
+                <p>
+                    D Events is an event discovery and ticketing platform
+                    designed to bring event organizers and attendees
+                    closer together.
+                </p>
+
+                <p>
+                    Whether you're looking for your next exciting
+                    experience or planning an event of your own,
+                    D Events provides tools to help make the process
+                    simpler and more convenient.
+                </p>
+
+                <a href="events.html" class="about-text-link">
+                    Discover What's Happening →
+                </a>
+
+            </div>
+
+            <div class="about-who-card">
+
+                <div class="about-card-symbol">DE</div>
+
+                <h3>Discover. Create. Experience.</h3>
+
+                <p>
+                    One platform. Endless possibilities.
+                    Your next experience starts here.
+                </p>
+
+            </div>
+
+        </div>
+
+    </section>
+
+
+    <!-- MISSION AND VISION -->
+    <section class="about-purpose-section">
+
+        <div class="about-section-heading">
+            <span>OUR PURPOSE</span>
+            <h2>What Drives <span>Us</span></h2>
+        </div>
+
+        <div class="about-purpose-grid">
+
+            <div class="purpose-card mission-card">
+                <div class="purpose-icon">01</div>
+
+                <h3>Our Mission</h3>
+
+                <p>
+                    To simplify event discovery, organization and
+                    ticket booking by providing a convenient platform
+                    that connects organizers with their audiences.
+                </p>
+            </div>
+
+            <div class="purpose-card vision-card">
+                <div class="purpose-icon">02</div>
+
+                <h3>Our Vision</h3>
+
+                <p>
+                    To become a trusted platform for discovering
+                    and managing events, helping people connect
+                    through meaningful experiences.
+                </p>
+            </div>
+
+        </div>
+
+    </section>
+
+
+    <!-- WHY CHOOSE US -->
+    <section class="about-features-section">
+
+        <div class="about-section-heading">
+            <span>THE D EVENTS EXPERIENCE</span>
+            <h2>Why Choose <span>D Events?</span></h2>
+
+            <p>
+                We've designed the platform around the essential
+                things that make event participation easier.
+            </p>
+        </div>
+
+        <div class="about-features-grid">
+
+            <div class="about-feature-card">
+                <div class="feature-number">01</div>
+                <h3>Easy Event Discovery</h3>
+                <p>
+                    Find events that interest you without
+                    unnecessary complications.
+                </p>
+            </div>
+
+            <div class="about-feature-card">
+                <div class="feature-number">02</div>
+                <h3>Simple Event Creation</h3>
+                <p>
+                    Give organizers a convenient way to publish
+                    and manage their events.
+                </p>
+            </div>
+
+            <div class="about-feature-card">
+                <div class="feature-number">03</div>
+                <h3>Convenient Ticket Booking</h3>
+                <p>
+                    Book tickets and keep track of your
+                    event reservations in one place.
+                </p>
+            </div>
+
+            <div class="about-feature-card">
+                <div class="feature-number">04</div>
+                <h3>Secure Payments</h3>
+                <p>
+                    Complete eligible ticket purchases through
+                    our integrated payment system.
+                </p>
+            </div>
+
+        </div>
+
+    </section>
+
+
+    <!-- CALL TO ACTION -->
+    <section class="about-cta-section">
+
+        <div class="about-cta-content">
+
+            <span>YOUR NEXT EXPERIENCE AWAITS</span>
+
+            <h2>Make Every Experience Count.</h2>
+
+            <p>
+                Discover exciting events, connect with new experiences
+                and find something worth looking forward to.
+            </p>
+
+            <a href="events.html" class="about-cta-btn">
+                Explore Events
+            </a>
+
+        </div>
+
+    </section>
+
+
+    <!-- FOOTER -->
+    <footer class="footer">
+
+        <div class="footer-content">
+
+            <div class="footer-brand">
+                <h2>D<span>Events</span></h2>
+                <p>Discover. Create. Experience.</p>
+            </div>
+
+            <div class="footer-links">
+                <h3>Explore</h3>
+                <a href="events.html">Discover Events</a>
+                <a href="create-event.html">Create Event</a>
+            </div>
+
+            <div class="footer-links">
+                <h3>Account</h3>
+                <a href="#" data-auth-open="login">Log In</a>
+                <a href="#" data-auth-open="signup">Sign Up</a>
+            </div>
+
+            <div class="footer-links">
+                <h3>Information</h3>
+                <a href="about.html">About Us</a>
+                <a href="contact.html">Contact Us</a>
+            </div>
+
+        </div>
+
+        <div class="footer-bottom">
+            <p>© 2026 D Events. All rights reserved.</p>
+        </div>
+
+    </footer>
+
+
+    <!-- ANIMATED LOGIN / SIGNUP MODAL -->
+    <div class="auth-modal" id="authModal">
+
+        <div class="auth-container" id="authContainer">
+
+            <!-- FORM SECTION -->
+            <div class="auth-forms-panel">
+
+                <button class="close-auth-modal" id="closeAuthModal">
+                    &times;
+                </button>
+
+                <!-- LOGIN FORM -->
+                <form id="loginForm" class="auth-form">
+
+                    <div class="auth-logo">
+                        <img src="images/logo.jpg" alt="D Events">
+                    </div>
+
+                    <h2>Welcome Back</h2>
+
+                    <p class="auth-description">
+                        Log in to continue to D Events.
+                    </p>
+
+                    <div class="auth-input-group">
+                        <label for="loginEmail">Email Address</label>
+                        <input type="email" id="loginEmail"
+                            placeholder="Enter your email" required>
+                    </div>
+
+                    <div class="auth-input-group">
+                        <label for="loginPassword">Password</label>
+                        <input type="password" id="loginPassword"
+                            placeholder="Enter your password" required>
+                    </div>
+
+                    <button type="submit" class="auth-submit-btn">
+                        Log In
+                    </button>
+
+                    <div class="auth-divider">
+                        <span>OR</span>
+                    </div>
+
+                    <div class="auth-social-options">
+
+                        <button type="button" class="auth-social-btn">
+                            <img src="icons/telephone.png" alt="Phone">
+                            <span>Continue with phone number</span>
+                        </button>
+
+                        <button type="button" class="auth-social-btn google-login-btn">
+                            <img src="icons/google.png" alt="Google">
+                            <span>Continue with Google</span>
+                        </button>
+
+                        <button type="button" class="auth-social-btn">
+                            <img src="icons/facebook.png" alt="Facebook">
+                            <span>Continue with Facebook</span>
+                        </button>
+
+                        <button type="button" class="auth-social-btn">
+                            <img src="icons/apple.png" alt="Apple">
+                            <span>Continue with Apple</span>
+                        </button>
+
+                    </div>
+
+                    <p class="auth-switch">
+                        Don't have an account?
+                        <button type="button" id="showSignup">Sign Up</button>
+                    </p>
+
+                </form>
+
+
+                <!-- SIGNUP FORM -->
+                <form id="signupForm" class="auth-form hidden">
+
+                    <div class="auth-logo">
+                        <img src="images/logo.jpg" alt="D Events">
+                    </div>
+
+                    <h2>Create Account</h2>
+
+                    <p class="auth-description">
+                        Join D Events and discover amazing experiences.
+                    </p>
+
+                    <div class="auth-input-group">
+                        <label for="signupName">Full Name</label>
+                        <input type="text" id="signupName"
+                            placeholder="Enter your full name" required>
+                    </div>
+
+                    <div class="auth-input-group">
+                        <label for="signupEmail">Email Address</label>
+                        <input type="email" id="signupEmail"
+                            placeholder="Enter your email" required>
+                    </div>
+
+                    <div class="auth-input-group">
+                        <label for="signupPassword">Password</label>
+                        <input type="password" id="signupPassword"
+                            placeholder="Create a password"
+                            minlength="8" required>
+                    </div>
+
+                    <div class="auth-input-group">
+                        <label for="confirmPassword">Confirm Password</label>
+                        <input type="password" id="confirmPassword"
+                            placeholder="Confirm your password"
+                            minlength="8" required>
+                    </div>
+
+                    <button type="submit" class="auth-submit-btn">
+                        Create Account
+                    </button>
+
+                    <div class="auth-divider">
+                        <span>OR</span>
+                    </div>
+
+                    <div class="auth-social-options">
+
+                        <button type="button" class="auth-social-btn google-login-btn">
+                            <img src="icons/google.png" alt="Google">
+                            <span>Continue with Google</span>
+                        </button>
+
+
+                        <button type="button" class="auth-social-btn">
+                            <img src="icons/facebook.png" alt="Facebook">
+                            <span>Continue with Facebook</span>
+                        </button>
+
+                    </div>
+
+                    <p class="auth-switch">
+                        Already have an account?
+                        <button type="button" id="showLogin">Log In</button>
+                    </p>
+
+                </form>
+
+            </div>
+
+
+            <!-- ORIGINAL ANIMATED WELCOME PANEL -->
+            <div class="auth-welcome-panel">
+
+                <div class="welcome-content">
+
+                    <h2 id="welcomeTitle">Hello, Welcome!</h2>
+
+                    <p id="welcomeText">
+                        Don't have an account yet?
+                        Create one and start discovering amazing events.
+                    </p>
+
+                    <button type="button" id="welcomeSwitch">
+                        Sign Up
+                    </button>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+
+    <script src="js/script.js"></script>
+
+</body>
+</html>

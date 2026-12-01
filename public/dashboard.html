@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>D Events | Discover Amazing Events</title>
+
+    <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body class="dashboard-page">
+
+    <!-- HEADER -->
+    <header class="header">
+
+        <div class="logo">
+            <a href="index.html">
+                <img src="images/logo.jpg" alt="D Events Logo">
+            </a>
+        </div>
+
+        <nav class="navbar" id="navbar">
+            <a href="index.html">Home</a>
+            <a href="events.html">Discover Events</a>
+            <a href="create-event.html">Create Event</a>
+            <a href="dashboard.html" class="active">Dashboard</a>
+            <a href="about.html">About Us</a>
+        </nav>
+
+        <!-- PROFILE MENU -->
+        <div class="profile-menu">
+
+        <button class="profile-toggle" id="profileToggle"
+            aria-label="Account menu" aria-expanded="false">
+
+            <svg viewBox="0 0 24 24" width="24" height="24"
+                fill="none" stroke="currentColor"
+                stroke-width="1.8" stroke-linecap="round"
+                stroke-linejoin="round">
+
+                <circle cx="12" cy="8" r="4"></circle>
+                <path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"></path>
+
+            </svg>
+
+        </button>
+
+        <div class="profile-dropdown" id="profileDropdown">
+
+            <!-- OPTIONS FOR LOGGED-OUT USERS -->
+
+            <div id="loggedOutOptions">
+
+                <button type="button" data-auth-open="login">
+                    Log In
+                </button>
+
+                <button type="button" data-auth-open="signup">
+                    Sign Up
+                </button>
+
+            </div>
+
+
+            <!-- OPTIONS FOR LOGGED-IN USERS -->
+
+            <div id="loggedInOptions" hidden>
+
+                <div class="profile-user-info">
+
+                    <h4 id="profileUserName">User Name</h4>
+
+                    <p id="profileUserEmail">user@email.com</p>
+
+                </div>
+
+                <a href="my-bookings.html" class="profile-dropdown-link">
+                    My Bookings
+                </a>
+
+                <button type="button" id="logoutButton">
+                    Log Out
+                </button>
+
+            </div>
+
+        </div>
+
+        <button class="menu-toggle" id="menuToggle">
+            ☰
+        </button>
+
+    </header>
+
+
+    <!-- DASHBOARD -->
+    <section class="dashboard-container">
+
+        <div class="dashboard-heading">
+
+            <div>
+                <h1>Organizer Dashboard</h1>
+
+                <p>
+                    Manage your events and monitor your activities.
+                </p>
+            </div>
+
+            <a href="create-event.html" class="event-btn">
+                + Create New Event
+            </a>
+
+        </div>
+
+
+        <!-- STATISTICS -->
+        <div class="dashboard-stats">
+
+            <div class="stat-card">
+
+                <div class="category-icon">
+                    <img src="icons/calendar.png" alt="calender">
+                </div>
+
+                <div>
+                    <h3 id="totalEvents">0</h3>
+                    <p>Total Events</p>
+                </div>
+
+            </div>
+
+
+            <div class="stat-card">
+
+                <div class="category-icon">
+                    <img src="icons/ticket.png" alt="ticket">
+                </div>
+
+                <div>
+                    <h3 id="totalTickets">0</h3>
+                    <p>Available Tickets</p>
+                </div>
+
+            </div>
+
+
+            <div class="stat-card">
+
+                <div class="category-icon">
+                    <img src="icons/money-bag.png" alt="money">
+                </div>
+
+                <div>
+                    <h3 id="totalRevenue">₦0</h3>
+                    <p>Potential Ticket Value</p>
+                </div>
+
+            </div>
+
+        </div>
+
+
+        <!-- PUBLISHED EVENTS -->
+        <div class="dashboard-events">
+
+            <div class="dashboard-section-heading">
+
+                <h2>My Published Events</h2>
+
+                <p>
+                    View and manage the events you have created.
+                </p>
+
+            </div>
+
+
+            <div id="organizerEvents" class="organizer-events-grid">
+
+                <!-- Events will be displayed here -->
+
+            </div>
+
+        </div>
+
+    </section>
+
+    <!-- ANIMATED LOGIN / SIGNUP MODAL -->
+    <div class="auth-modal" id="authModal">
+
+        <div class="auth-container" id="authContainer">
+
+            <!-- FORM SECTION -->
+            <div class="auth-forms-panel">
+
+                <button class="close-auth-modal" id="closeAuthModal">
+                    &times;
+                </button>
+
+                <!-- LOGIN FORM -->
+                <form id="loginForm" class="auth-form">
+
+                    <div class="auth-logo">
+                        <img src="images/logo.jpg" alt="D Events">
+                    </div>
+
+                    <h2>Welcome Back</h2>
+
+                    <p class="auth-description">
+                        Log in to continue to D Events.
+                    </p>
+
+                    <div class="auth-input-group">
+                        <label for="loginEmail">Email Address</label>
+                        <input type="email" id="loginEmail"
+                            placeholder="Enter your email" required>
+                    </div>
+
+                    <div class="auth-input-group">
+                        <label for="loginPassword">Password</label>
+                        <input type="password" id="loginPassword"
+                            placeholder="Enter your password" required>
+                    </div>
+
+                    <button type="submit" class="auth-submit-btn">
+                        Log In
+                    </button>
+
+                    <div class="auth-divider">
+                        <span>OR</span>
+                    </div>
+
+                    <div class="auth-social-options">
+
+                        <button type="button" class="auth-social-btn">
+                            <img src="icons/telephone.png" alt="Phone">
+                            <span>Continue with phone number</span>
+                        </button>
+
+                        <button type="button" class="auth-social-btn google-login-btn">
+                            <img src="icons/google.png" alt="Google">
+                            <span>Continue with Google</span>
+                        </button>
+
+                        <button type="button" class="auth-social-btn">
+                            <img src="icons/facebook.png" alt="Facebook">
+                            <span>Continue with Facebook</span>
+                        </button>
+
+                        <button type="button" class="auth-social-btn">
+                            <img src="icons/apple.png" alt="Apple">
+                            <span>Continue with Apple</span>
+                        </button>
+
+                    </div>
+
+                    <p class="auth-switch">
+                        Don't have an account?
+                        <button type="button" id="showSignup">Sign Up</button>
+                    </p>
+
+                </form>
+
+
+                <!-- SIGNUP FORM -->
+                <form id="signupForm" class="auth-form hidden">
+
+                    <div class="auth-logo">
+                        <img src="images/logo.jpg" alt="D Events">
+                    </div>
+
+                    <h2>Create Account</h2>
+
+                    <p class="auth-description">
+                        Join D Events and discover amazing experiences.
+                    </p>
+
+                    <div class="auth-input-group">
+                        <label for="signupName">Full Name</label>
+                        <input type="text" id="signupName"
+                            placeholder="Enter your full name" required>
+                    </div>
+
+                    <div class="auth-input-group">
+                        <label for="signupEmail">Email Address</label>
+                        <input type="email" id="signupEmail"
+                            placeholder="Enter your email" required>
+                    </div>
+
+                    <div class="auth-input-group">
+                        <label for="signupPassword">Password</label>
+                        <input type="password" id="signupPassword"
+                            placeholder="Create a password"
+                            minlength="8" required>
+                    </div>
+
+                    <div class="auth-input-group">
+                        <label for="confirmPassword">Confirm Password</label>
+                        <input type="password" id="confirmPassword"
+                            placeholder="Confirm your password"
+                            minlength="8" required>
+                    </div>
+
+                    <button type="submit" class="auth-submit-btn">
+                        Create Account
+                    </button>
+
+                    <div class="auth-divider">
+                        <span>OR</span>
+                    </div>
+
+                    <div class="auth-social-options">
+
+                        <button type="button" class="auth-social-btn google-login-btn">
+                            <img src="icons/google.png" alt="Google">
+                            <span>Continue with Google</span>
+                        </button>
+
+
+                        <button type="button" class="auth-social-btn">
+                            <img src="icons/facebook.png" alt="Facebook">
+                            <span>Continue with Facebook</span>
+                        </button>
+
+                    </div>
+
+                    <p class="auth-switch">
+                        Already have an account?
+                        <button type="button" id="showLogin">Log In</button>
+                    </p>
+
+                </form>
+
+            </div>
+
+
+            <!-- ORIGINAL ANIMATED WELCOME PANEL -->
+            <div class="auth-welcome-panel">
+
+                <div class="welcome-content">
+
+                    <h2 id="welcomeTitle">Hello, Welcome!</h2>
+
+                    <p id="welcomeText">
+                        Don't have an account yet?
+                        Create one and start discovering amazing events.
+                    </p>
+
+                    <button type="button" id="welcomeSwitch">
+                        Sign Up
+                    </button>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+        <!-- ================================= -->
+    <!-- EDIT EVENT MODAL -->
+    <!-- ================================= -->
+
+    <div class="edit-event-modal" id="editEventModal">
+
+        <div class="edit-event-container">
+
+            <div class="edit-event-heading">
+
+                <div>
+                    <h2>Edit Event</h2>
+                    <p>Update your event information.</p>
+                </div>
+
+                <button type="button" id="closeEditEventModal">
+                    &times;
+                </button>
+
+            </div>
+
+
+            <form id="editEventForm">
+
+                <input type="hidden" id="editEventId">
+
+
+                <div class="edit-event-input">
+
+                    <label for="editEventName">Event Name</label>
+
+                    <input type="text" id="editEventName" required>
+
+                </div>
+
+
+                <div class="edit-event-input">
+
+                    <label for="editEventCategory">Category</label>
+
+                    <select id="editEventCategory" required>
+
+                        <option value="">Select Category</option>
+                        <option value="Music">Music</option>
+                        <option value="Business">Business</option>
+                        <option value="Technology">Technology</option>
+                        <option value="Education">Education</option>
+                        <option value="Entertainment">Entertainment</option>
+                        <option value="Sports">Sports</option>
+                        <option value="Lifestyle">Lifestyle</option>
+                        <option value="Other">Other</option>
+
+                    </select>
+
+                </div>
+
+
+                <div class="edit-event-input">
+
+                    <label for="editEventDescription">Description</label>
+
+                    <textarea id="editEventDescription" rows="4" required></textarea>
+
+                </div>
+
+
+                <div class="edit-event-row">
+
+                    <div class="edit-event-input">
+
+                        <label for="editEventDate">Date</label>
+
+                        <input type="date" id="editEventDate" required>
+
+                    </div>
+
+
+                    <div class="edit-event-input">
+
+                        <label for="editEventTime">Time</label>
+
+                        <input type="time" id="editEventTime">
+
+                    </div>
+
+                </div>
+
+
+                <div class="edit-event-input">
+
+                    <label for="editEventLocation">Location</label>
+
+                    <input type="text" id="editEventLocation" required>
+
+                </div>
+
+
+                <div class="edit-event-row">
+
+                    <div class="edit-event-input">
+
+                        <label for="editEventPrice">Ticket Price (₦)</label>
+
+                        <input type="number" id="editEventPrice" min="0" required>
+
+                    </div>
+
+
+                    <div class="edit-event-input">
+
+                        <label for="editEventQuantity">Ticket Quantity</label>
+
+                        <input type="number" id="editEventQuantity" min="1" required>
+
+                    </div>
+
+                </div>
+
+
+                <div class="edit-event-input">
+
+                    <label for="editEventImage">Change Event Flyer (Optional)</label>
+
+                    <input type="file" id="editEventImage" accept="image/*">
+
+                    <small>Leave empty to keep your existing flyer. Maximum size: 1MB.</small>
+
+                </div>
+
+
+                <div class="edit-event-actions">
+
+                    <button type="button" id="cancelEditEvent">
+                        Cancel
+                    </button>
+
+                    <button type="submit" id="saveEditEvent">
+                        Save Changes
+                    </button>
+
+                </div>
+
+            </form>
+
+        </div>
+
+    </div>
+
+    <script src="js/script.js"></script>
+
+</body>
+
+</html>

@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>D Events | Payment Verification</title>
+
+    <link rel="stylesheet" href="css/style.css">
+
+    <style>
+        .payment-result {
+            min-height: 80vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 30px 20px;
+        }
+
+        .payment-result-card {
+            width: 100%;
+            max-width: 500px;
+            padding: 40px 25px;
+            background: white;
+            border-radius: 12px;
+            text-align: center;
+            box-shadow: 0 5px 25px rgba(0, 0, 0, 0.08);
+        }
+
+        .payment-result-card h1 {
+            margin-bottom: 15px;
+            color: #333;
+        }
+
+        .payment-result-card p {
+            color: #666;
+            line-height: 1.7;
+            margin-bottom: 20px;
+        }
+
+        .payment-result-icon {
+            font-size: 55px;
+            margin-bottom: 15px;
+        }
+
+        .payment-result-card .event-btn {
+            display: inline-block;
+            margin-top: 10px;
+            text-decoration: none;
+        }
+
+        #paymentReference {
+            font-size: 13px;
+            word-break: break-all;
+        }
+    </style>
+
+</head>
+
+<body>
+
+    <main class="payment-result">
+
+        <div class="payment-result-card">
+
+            <div class="payment-result-icon" id="paymentIcon">
+                ⏳
+            </div>
+
+            <h1 id="paymentTitle">
+                Verifying Payment
+            </h1>
+
+            <p id="paymentMessage">
+                Please wait while we confirm your payment with Paystack.
+            </p>
+
+            <p id="paymentReference"></p>
+
+            <a href="events.html" class="event-btn" id="homeButton"
+                style="display: none;">
+                Explore Events
+            </a>
+
+        </div>
+
+    </main>
+
+
+    <script>
+
+        async function verifyPayment() {
+
+            const paymentIcon = document.getElementById("paymentIcon");
+            const paymentTitle = document.getElementById("paymentTitle");
+            const paymentMessage = document.getElementById("paymentMessage");
+            const paymentReference = document.getElementById("paymentReference");
+            const homeButton = document.getElementById("homeButton");
+
+            const urlParams = new URLSearchParams(window.location.search);
+
+            const reference =
+                urlParams.get("reference") || urlParams.get("trxref");
+
+            if (!reference) {
+
+                paymentIcon.textContent = "⚠️";
+
+                paymentTitle.textContent = "Payment Reference Missing";
+
+                paymentMessage.textContent =
+                    "We couldn't find a payment reference. Please check your bookings.";
+
+                homeButton.style.display = "inline-block";
+
+                return;
+            }
+
+            paymentReference.textContent =
+                "Payment Reference: " + reference;
+
+            try {
+
+                const response = await fetch(
+                    "/api/paystack/verify/" + encodeURIComponent(reference),
+                    {
+                        method: "GET",
+                        credentials: "same-origin"
+                    }
+                );
+
+                const data = await response.json();
+
+                if (!response.ok || !data.success) {
+
+                    throw new Error(
+                        data.message || "Payment verification was unsuccessful."
+                    );
+
+                }
+
+                paymentIcon.textContent = "✅";
+
+                paymentTitle.textContent = "Payment Successful!";
+
+                paymentMessage.textContent =
+                    "Your payment has been verified successfully. Your ticket booking is now confirmed.";
+
+                homeButton.style.display = "inline-block";
+
+                homeButton.textContent = "Explore Events";
+
+            } catch (error) {
+
+                console.error("Payment verification error:", error);
+
+                paymentIcon.textContent = "⚠️";
+
+                paymentTitle.textContent = "Payment Verification Issue";
+
+                paymentMessage.textContent = error.message;
+
+                homeButton.style.display = "inline-block";
+
+            }
+
+        }
+
+        verifyPayment();
+
+    </script>
+
+</body>
+
+</html>
