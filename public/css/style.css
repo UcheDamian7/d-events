@@ -1229,6 +1229,21 @@ img {
 .footer-brand span {
     color: var(--de-blue-light);
 }
+.footer-brand img {
+    width: 90px;
+    max-width: 100%;
+    height: 65px;
+    object-fit: contain;
+    display: block;
+    margin-bottom: 12px;
+}
+
+@media (max-width: 600px) {
+    .footer-brand img {
+        width: 80px;
+        height: 45px;
+    }
+}
 
 .footer-brand p {
     margin-top: 10px;
@@ -5599,4 +5614,214 @@ img {
         bottom: 23px;
     }
 
+}
+
+/* =====================================
+   D EVENTS - FAQ ACCORDION SECTION
+===================================== */
+
+.faq-section {
+    background: #f7f9fc;
+    padding: 90px 8%;
+}
+
+.faq-heading {
+    text-align: center;
+    max-width: 650px;
+    margin: 0 auto 45px;
+}
+
+.faq-heading span {
+    display: inline-block;
+    color: #2878d0;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    margin-bottom: 12px;
+}
+
+.faq-heading h2 {
+    color: #202b3c;
+    font-size: 34px;
+    font-weight: 700;
+    margin-bottom: 12px;
+}
+
+.faq-heading p {
+    color: #687386;
+    font-size: 15px;
+    line-height: 1.7;
+}
+
+.faq-container {
+    max-width: 850px;
+    margin: 0 auto;
+}
+
+.faq-item {
+    background: #ffffff;
+    border: 1px solid #e5eaf1;
+    border-radius: 10px;
+    margin-bottom: 14px;
+    overflow: hidden;
+    transition: border-color 0.3s ease,
+                box-shadow 0.3s ease;
+}
+
+.faq-item.active {
+    border-color: #2878d0;
+    box-shadow: 0 5px 20px rgba(40, 120, 208, 0.08);
+}
+
+.faq-question {
+    width: 100%;
+    background: transparent;
+    border: none;
+    padding: 22px 25px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+    text-align: left;
+    cursor: pointer;
+    color: #263449;
+    font-size: 16px;
+    font-weight: 600;
+    font-family: inherit;
+}
+
+.faq-question:hover {
+    color: #2878d0;
+}
+
+.faq-icon {
+    width: 30px;
+    height: 30px;
+    min-width: 30px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #edf5ff;
+    color: #2878d0;
+    border-radius: 50%;
+    font-size: 21px;
+    font-weight: 400;
+    transition: transform 0.3s ease,
+                background 0.3s ease;
+}
+
+.faq-item.active .faq-icon {
+    background: #2878d0;
+    color: #ffffff;
+    transform: rotate(45deg);
+}
+
+.faq-answer {
+    max-height: 0;
+    overflow: hidden;
+    padding: 0 25px;
+    transition: max-height 0.35s ease,
+                padding 0.35s ease;
+}
+
+.faq-item.active .faq-answer {
+    max-height: 200px;
+    padding: 0 25px 22px;
+}
+
+.faq-answer p {
+    color: #687386;
+    font-size: 14px;
+    line-height: 1.8;
+    margin: 0;
+}
+
+/* Keyboard accessibility */
+.faq-question:focus-visible {
+    outline: 3px solid #93c5fd;
+    outline-offset: -3px;
+}
+
+/* RESPONSIVE DESIGN */
+@media (max-width: 768px) {
+
+    .faq-section {
+        padding: 65px 6%;
+    }
+
+    .faq-heading h2 {
+        font-size: 27px;
+    }
+
+    .faq-question {
+        padding: 18px;
+        font-size: 14px;
+    }
+
+    .faq-answer {
+        padding-left: 18px;
+        padding-right: 18px;
+    }
+
+    .faq-item.active .faq-answer {
+        padding: 0 18px 18px;
+    }
+
+    .faq-answer p {
+        font-size: 13px;
+    }
+
+}
+
+@media (max-width: 480px) {
+
+    .faq-heading h2 {
+        font-size: 24px;
+    }
+
+    .faq-question {
+        gap: 10px;
+    }
+
+    .faq-icon {
+        width: 27px;
+        height: 27px;
+        min-width: 27px;
+    }
+
+}
+
+/* =====================================
+   ORGANISER CONTACT DETAILS
+===================================== */
+
+.organizer-details-form {
+    margin-top: 25px;
+    padding: 22px;
+    background: #f5f8fd;
+    border: 1px solid #e0e9f5;
+    border-radius: 10px;
+}
+
+.organizer-details-form h3 {
+    color: #172438;
+    font-size: 19px;
+    margin-bottom: 8px;
+}
+
+.organizer-details-form > p {
+    color: #687386;
+    font-size: 13px;
+    line-height: 1.6;
+    margin-bottom: 18px;
+}
+
+.organizer-contact-item a {
+    color: #2563eb;
+    text-decoration: none;
+    word-break: break-word;
+}
+
+.organizer-contact-item a:hover {
+    text-decoration: underline;
 }

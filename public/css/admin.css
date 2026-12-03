@@ -1231,3 +1231,72 @@ body.admin-page {
     opacity: 0.5;
     cursor: not-allowed;
 }
+/* =====================================
+   D EVENTS - ADMIN EVENT APPROVAL STYLES
+===================================== */
+
+/* Approval status badges */
+.event-approval-status {
+    display: inline-block;
+    padding: 6px 12px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: capitalize;
+    white-space: nowrap;
+}
+
+.status-pending {
+    background: #fff3cd;
+    color: #946200;
+}
+
+.status-approved {
+    background: #d1fae5;
+    color: #047857;
+}
+
+.status-rejected {
+    background: #fee2e2;
+    color: #b91c1c;
+}
+
+/* Approval action buttons */
+.admin-approve-event-btn,
+.admin-reject-event-btn {
+    border: none;
+    padding: 8px 13px;
+    margin: 3px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.admin-approve-event-btn {
+    background: #16a34a;
+    color: #fff;
+}
+
+.admin-approve-event-btn:hover {
+    background: #15803d;
+    transform: translateY(-1px);
+}
+
+.admin-reject-event-btn {
+    background: #dc2626;
+    color: #fff;
+}
+
+.admin-reject-event-btn:hover {
+    background: #b91c1c;
+    transform: translateY(-1px);
+}
+
+/* Button focus accessibility */
+.admin-approve-event-btn:focus-visible,
+.admin-reject-event-btn:focus-visible {
+    outline: 3px solid #93c5fd;
+    outline-offset: 2px;
+}

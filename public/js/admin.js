@@ -14,12 +14,9 @@ async function verifyAdminAccess() {
             return;
         }
 
-        // Load each dashboard area independently so one failed request does not
-        // prevent the remaining sections from rendering.
         await Promise.allSettled([
             loadAdminDetails(),
             loadAdminOverview(),
-            loadAdminActivity(),
             loadAdminUsers(),
             loadAdminEvents(),
             loadAdminBookings(),
@@ -31,94 +28,6 @@ async function verifyAdminAccess() {
         console.error("Admin verification error:", error);
         alert("Unable to verify administrator access.");
         window.location.replace("index.html");
-    }
-}
-
-
-// =====================================
-// LOAD RECENT ADMIN ACTIVITY
-// =====================================
-
-async function loadAdminActivity() {
-
-    const activityBody = document.getElementById("recentActivityBody");
-
-    if (!activityBody) return;
-
-    activityBody.innerHTML = `
-        <tr>
-            <td colspan="4" class="empty-table">
-                Loading recent activity...
-            </td>
-        </tr>
-    `;
-
-    try {
-
-        const response = await fetch("/api/admin/activity", {
-            credentials: "same-origin"
-        });
-
-        if (!response.ok) {
-            throw new Error("Unable to retrieve recent activity.");
-        }
-
-        const data = await response.json();
-
-        if (!data.success) {
-            throw new Error(data.message || "Unable to load recent activity.");
-        }
-
-        const activities = data.activities || [];
-
-        if (activities.length === 0) {
-            activityBody.innerHTML = `
-                <tr>
-                    <td colspan="4" class="empty-table">
-                        No recent activity to display yet.
-                    </td>
-                </tr>
-            `;
-            return;
-        }
-
-        activityBody.innerHTML = activities.map(item => {
-
-            const status = String(item.status || "Unknown");
-            const statusKey = status.toLowerCase().replace(/[^a-z0-9-]/g, "");
-
-            return `
-                <tr>
-                    <td>
-                        <strong>${escapeHTML(item.activity || "Platform activity")}</strong>
-                        ${item.details ? `<br><small>${escapeHTML(item.details)}</small>` : ""}
-                    </td>
-
-                    <td>${escapeHTML(item.person || "Unknown")}</td>
-
-                    <td>${escapeHTML(formatAdminDate(item.activity_date))}</td>
-
-                    <td>
-                        <span class="booking-status-badge status-${statusKey}">
-                            ${escapeHTML(status)}
-                        </span>
-                    </td>
-                </tr>
-            `;
-
-        }).join("");
-
-    } catch (error) {
-
-        console.error("Admin recent activity error:", error);
-
-        activityBody.innerHTML = `
-            <tr>
-                <td colspan="4" class="empty-table">
-                    Unable to load recent activity. Please refresh the page.
-                </td>
-            </tr>
-        `;
     }
 }
 
@@ -242,11 +151,34 @@ function escapeHTML(value) {
 // =====================================
 // FORMAT DATE
 // =====================================
-
 function formatAdminDate(value) {
     if (!value) return "Not available";
 
-    const date = new Date(value.replace(" ", "T") + "Z");
+    let date;
+
+    if (value instanceof Date) {
+        date = value;
+    } else {
+        let dateString = String(value).trim();
+
+        // Convert PostgreSQL timestamp to ISO format.
+        dateString = dateString.replace(" ", "T");
+
+        // Convert timezone +00 to +00:00.
+        dateString = dateString.replace(
+            /([+-]\d{2})$/,
+            "$1:00"
+        );
+
+        // Add UTC timezone if none exists.
+        const hasTimezone = /Z$|[+-]\d{2}:\d{2}$/.test(dateString);
+
+        if (!hasTimezone && !/^\d{4}-\d{2}-\d{2}$/.test(dateString)) {
+            dateString += "Z";
+        }
+
+        date = new Date(dateString);
+    }
 
     if (Number.isNaN(date.getTime())) {
         return "Not available";
@@ -258,7 +190,6 @@ function formatAdminDate(value) {
         year: "numeric"
     });
 }
-
 
 // =====================================
 // FORMAT CURRENCY
@@ -277,20 +208,26 @@ function formatAdminCurrency(value) {
 // =====================================
 
 async function loadAdminUsers(search = "") {
+
     const usersTableBody = document.getElementById("usersTableBody");
 
     if (!usersTableBody) return;
 
     usersTableBody.innerHTML = `
         <tr>
-            <td colspan="7" class="empty-table">Loading registered users...</td>
+            <td colspan="5" class="empty-table">
+                Loading registered users...
+            </td>
         </tr>
     `;
 
     try {
+
         const response = await fetch(
             `/api/admin/users?search=${encodeURIComponent(search)}`,
-            { credentials: "same-origin" }
+            {
+                credentials: "same-origin"
+            }
         );
 
         if (!response.ok) {
@@ -308,7 +245,9 @@ async function loadAdminUsers(search = "") {
         if (!users || users.length === 0) {
             usersTableBody.innerHTML = `
                 <tr>
-                    <td colspan="7" class="empty-table">No registered users found.</td>
+                    <td colspan="5" class="empty-table">
+                        No registered users found.
+                    </td>
                 </tr>
             `;
             return;
@@ -320,18 +259,9 @@ async function loadAdminUsers(search = "") {
                 ? "Administrator"
                 : "User";
 
-            const accountStatus = user.account_status === "suspended"
-                ? "Suspended"
-                : "Active";
-
-            const statusClass = user.account_status === "suspended"
-                ? "suspended"
-                : "active";
-
             return `
                 <tr>
                     <td>${escapeHTML(user.name)}</td>
-
                     <td>${escapeHTML(user.email)}</td>
 
                     <td>
@@ -340,53 +270,24 @@ async function loadAdminUsers(search = "") {
                         </span>
                     </td>
 
-                    <td>
-                        <span class="account-status-badge ${statusClass}">
-                            ${accountStatus}
-                        </span>
-                    </td>
-
                     <td>${escapeHTML(formatAdminDate(user.created_at))}</td>
 
-                    <td>${Number(user.total_bookings || 0).toLocaleString()}</td>
-
                     <td>
-                        <div class="admin-user-actions">
-
-                            <button
-                                type="button"
-                                class="admin-view-user-btn"
-                                data-user-id="${Number(user.id)}">
-                                View
-                            </button>
-
-                            ${
-                                user.role !== "admin"
-                                    ? `
-                                        <button
-                                            type="button"
-                                            class="admin-status-btn ${user.account_status === "suspended" ? "activate" : "suspend"}"
-                                            data-user-id="${Number(user.id)}"
-                                            data-status="${user.account_status === "suspended" ? "active" : "suspended"}">
-                                            ${user.account_status === "suspended" ? "Activate" : "Suspend"}
-                                        </button>
-                                    `
-                                    : ""
-                            }
-
-                        </div>
+                        ${Number(user.total_bookings || 0).toLocaleString()}
                     </td>
                 </tr>
             `;
+
         }).join("");
 
     } catch (error) {
+
         console.error("Admin users error:", error);
 
         usersTableBody.innerHTML = `
             <tr>
-                <td colspan="7" class="empty-table">
-                    Unable to load registered users.
+                <td colspan="5" class="empty-table">
+                    Unable to load users. Please refresh the page.
                 </td>
             </tr>
         `;
@@ -425,276 +326,17 @@ if (userSearch) {
         }
     });
 }
+
+
 // =====================================
-// VIEW INDIVIDUAL USER DETAILS
+// EVENT CACHE
 // =====================================
 
-const userDetailsModal = document.getElementById("userDetailsModal");
-const userDetailsContent = document.getElementById("userDetailsContent");
-
-const closeUserDetails = document.getElementById("closeUserDetails");
-const closeUserDetailsButton = document.getElementById("closeUserDetailsButton");
-
-
-// OPEN USER DETAILS
-async function viewAdminUser(userId) {
-
-    if (!userDetailsModal || !userDetailsContent) return;
-
-    userDetailsModal.classList.add("active");
-
-    userDetailsContent.innerHTML = `
-        <p class="empty-table">Loading user information...</p>
-    `;
-
-    try {
-
-        const response = await fetch(`/api/admin/users/${userId}`, {
-            credentials: "same-origin"
-        });
-
-        const data = await response.json();
-
-        if (!response.ok || !data.success) {
-            throw new Error(data.message || "Unable to retrieve user details.");
-        }
-
-        const user = data.user;
-        const bookings = data.bookings || [];
-
-        const bookingRows = bookings.length > 0
-            ? bookings.map(booking => {
-
-                const status = String(booking.payment_status || "unknown")
-                    .toLowerCase();
-
-                const safeStatus = [
-                    "paid",
-                    "pending",
-                    "failed",
-                    "cancelled"
-                ].includes(status) ? status : "unknown";
-
-                return `
-                    <tr>
-                        <td>${escapeHTML(booking.booking_reference)}</td>
-                        <td>${escapeHTML(booking.event_name || "Unavailable")}</td>
-                        <td>${Number(booking.quantity || 0)}</td>
-                        <td>${formatAdminCurrency(booking.total_amount)}</td>
-                        <td>
-                            <span class="booking-status-badge status-${safeStatus}">
-                                ${escapeHTML(safeStatus)}
-                            </span>
-                        </td>
-                    </tr>
-                `;
-
-            }).join("")
-            : `
-                <tr>
-                    <td colspan="5" class="empty-table">
-                        This user has no bookings yet.
-                    </td>
-                </tr>
-            `;
-
-        userDetailsContent.innerHTML = `
-
-            <div class="user-details-profile">
-
-                <div class="user-details-avatar">
-                    ${escapeHTML(user.name.charAt(0).toUpperCase())}
-                </div>
-
-                <div>
-                    <h3>${escapeHTML(user.name)}</h3>
-                    <p>${escapeHTML(user.email)}</p>
-                </div>
-
-            </div>
-
-            <div class="user-details-grid">
-
-                <div class="user-detail-card">
-                    <span>Account ID</span>
-                    <strong>#${Number(user.id)}</strong>
-                </div>
-
-                <div class="user-detail-card">
-                    <span>Account Role</span>
-                    <strong>${escapeHTML(user.role)}</strong>
-                </div>
-
-                <div class="user-detail-card">
-                    <span>Date Registered</span>
-                    <strong>${escapeHTML(formatAdminDate(user.created_at))}</strong>
-                </div>
-
-                <div class="user-detail-card">
-                    <span>Total Bookings</span>
-                    <strong>${Number(data.totalBookings || 0)}</strong>
-                </div>
-
-            </div>
-
-            <div class="user-booking-history">
-
-                <h3>Booking History</h3>
-
-                <div class="admin-table-wrapper">
-
-                    <table class="admin-table">
-
-                        <thead>
-                            <tr>
-                                <th>Reference</th>
-                                <th>Event</th>
-                                <th>Tickets</th>
-                                <th>Amount</th>
-                                <th>Status</th>
-                            </tr>
-                        </thead>
-
-                        <tbody>
-                            ${bookingRows}
-                        </tbody>
-
-                    </table>
-
-                </div>
-
-            </div>
-
-        `;
-
-    } catch (error) {
-
-        console.error("User details error:", error);
-
-        userDetailsContent.innerHTML = `
-            <p class="empty-table">
-                ${escapeHTML(error.message)}
-            </p>
-        `;
-    }
-}
-
-
-// HANDLE VIEW BUTTON CLICKS
-const usersTable = document.getElementById("usersTableBody");
-
-if (usersTable) {
-    usersTable.addEventListener("click", async (event) => {
-
-        // VIEW USER
-        const viewButton = event.target.closest(".admin-view-user-btn");
-
-        if (viewButton) {
-            const userId = Number(viewButton.dataset.userId);
-
-            if (userId > 0) {
-                viewAdminUser(userId);
-            }
-
-            return;
-        }
-
-        // SUSPEND OR ACTIVATE USER
-        const statusButton = event.target.closest(".admin-status-btn");
-
-        if (!statusButton) return;
-
-        const userId = Number(statusButton.dataset.userId);
-        const newStatus = statusButton.dataset.status;
-
-        const action = newStatus === "suspended"
-            ? "suspend"
-            : "activate";
-
-        if (!confirm(`Are you sure you want to ${action} this account?`)) {
-            return;
-        }
-
-        statusButton.disabled = true;
-
-        try {
-            const response = await fetch(
-                `/api/admin/users/${userId}/status`,
-                {
-                    method: "PATCH",
-                    credentials: "same-origin",
-                    headers: {
-                        "Content-Type": "application/json"
-                    },
-                    body: JSON.stringify({
-                        account_status: newStatus
-                    })
-                }
-            );
-
-            const data = await response.json();
-
-            if (!response.ok || !data.success) {
-                throw new Error(data.message || "Unable to update account.");
-            }
-
-            alert(data.message);
-
-            const searchInput = document.getElementById("userSearch");
-
-            await loadAdminUsers(searchInput ? searchInput.value : "");
-
-        } catch (error) {
-            alert(error.message);
-            statusButton.disabled = false;
-        }
-
-    });
-}
-
-// CLOSE USER DETAILS MODAL
-function closeUserDetailsModal() {
-
-    if (userDetailsModal) {
-        userDetailsModal.classList.remove("active");
-    }
-
-}
-
-if (closeUserDetails) {
-    closeUserDetails.addEventListener("click", closeUserDetailsModal);
-}
-
-if (closeUserDetailsButton) {
-    closeUserDetailsButton.addEventListener("click", closeUserDetailsModal);
-}
-
-if (userDetailsModal) {
-
-    userDetailsModal.addEventListener("click", event => {
-
-        if (event.target === userDetailsModal) {
-            closeUserDetailsModal();
-        }
-
-    });
-
-}
-
-document.addEventListener("keydown", event => {
-
-    if (event.key === "Escape") {
-        closeUserDetailsModal();
-    }
-
-});
-
-// Keep the latest event records available for the View action.
 const adminEventsCache = new Map();
 
 
 // =====================================
-// LOAD ALL PUBLISHED EVENTS
+// LOAD ALL EVENTS
 // =====================================
 
 async function loadAdminEvents(search = "") {
@@ -705,8 +347,8 @@ async function loadAdminEvents(search = "") {
 
     eventsTableBody.innerHTML = `
         <tr>
-            <td colspan="6" class="empty-table">
-                Loading published events...
+            <td colspan="7" class="empty-table">
+                Loading events...
             </td>
         </tr>
     `;
@@ -721,7 +363,7 @@ async function loadAdminEvents(search = "") {
         );
 
         if (!response.ok) {
-            throw new Error("Unable to retrieve published events.");
+            throw new Error("Unable to retrieve events.");
         }
 
         const data = await response.json();
@@ -730,18 +372,19 @@ async function loadAdminEvents(search = "") {
             throw new Error(data.message || "Unable to load events.");
         }
 
-        const events = data.events;
+        const events = data.events || [];
 
         adminEventsCache.clear();
-        (events || []).forEach(event => {
+
+        events.forEach(event => {
             adminEventsCache.set(Number(event.id), event);
         });
 
-        if (!events || events.length === 0) {
+        if (events.length === 0) {
             eventsTableBody.innerHTML = `
                 <tr>
-                    <td colspan="6" class="empty-table">
-                        No published events found.
+                    <td colspan="7" class="empty-table">
+                        No events found.
                     </td>
                 </tr>
             `;
@@ -759,6 +402,43 @@ async function loadAdminEvents(search = "") {
             const ticketsSold = Number(event.tickets_sold || 0);
             const remainingTickets = Number(event.quantity || 0);
 
+            const approvalStatus =
+                String(event.approval_status || "approved").toLowerCase();
+
+            const safeStatus = [
+                "pending",
+                "approved",
+                "rejected"
+            ].includes(approvalStatus)
+                ? approvalStatus
+                : "pending";
+
+            const statusLabel =
+                safeStatus.charAt(0).toUpperCase() +
+                safeStatus.slice(1);
+
+            let approvalButtons = "";
+
+            if (safeStatus === "pending") {
+                approvalButtons = `
+                    <button
+                        type="button"
+                        class="admin-approve-event-btn"
+                        data-event-id="${Number(event.id)}"
+                    >
+                        Approve
+                    </button>
+
+                    <button
+                        type="button"
+                        class="admin-reject-event-btn"
+                        data-event-id="${Number(event.id)}"
+                    >
+                        Reject
+                    </button>
+                `;
+            }
+
             return `
                 <tr>
                     <td>
@@ -767,7 +447,9 @@ async function loadAdminEvents(search = "") {
                         <small>${escapeHTML(event.category)}</small>
                     </td>
 
-                    <td>${escapeHTML(event.organizer_name || "Unknown")}</td>
+                    <td>
+                        ${escapeHTML(event.organizer_name || "Unknown")}
+                    </td>
 
                     <td>
                         ${escapeHTML(event.date)}
@@ -783,7 +465,15 @@ async function loadAdminEvents(search = "") {
                         <small>${remainingTickets} remaining</small>
                     </td>
 
+                    <td>
+                        <span class="event-approval-status status-${safeStatus}">
+                            ${statusLabel}
+                        </span>
+                    </td>
+
                     <td class="event-action-buttons">
+
+                        ${approvalButtons}
 
                         <button
                             type="button"
@@ -814,13 +504,15 @@ async function loadAdminEvents(search = "") {
 
         eventsTableBody.innerHTML = `
             <tr>
-                <td colspan="6" class="empty-table">
+                <td colspan="7" class="empty-table">
                     Unable to load events. Please refresh the page.
                 </td>
             </tr>
         `;
     }
 }
+
+
 // =====================================
 // EVENT SEARCH
 // =====================================
@@ -855,25 +547,128 @@ if (eventSearch) {
 
 
 // =====================================
-// ADMIN EVENT MANAGEMENT ACTIONS
+// APPROVE OR REJECT EVENTS
 // =====================================
 
 const adminEventsTableBody = document.getElementById("eventsTableBody");
 
 if (adminEventsTableBody) {
+
     adminEventsTableBody.addEventListener("click", async event => {
-        const viewButton = event.target.closest(".admin-view-event-btn");
-        const deleteButton = event.target.closest(".admin-delete-event-btn");
+
+        const approveButton = event.target.closest(
+            ".admin-approve-event-btn"
+        );
+
+        const rejectButton = event.target.closest(
+            ".admin-reject-event-btn"
+        );
+
+        const viewButton = event.target.closest(
+            ".admin-view-event-btn"
+        );
+
+        const deleteButton = event.target.closest(
+            ".admin-delete-event-btn"
+        );
+
+
+        // APPROVE EVENT
+
+        if (approveButton || rejectButton) {
+
+            const button = approveButton || rejectButton;
+
+            const eventId = Number(button.dataset.eventId);
+
+            const approvalStatus = approveButton
+                ? "approved"
+                : "rejected";
+
+            const confirmationMessage = approveButton
+                ? "Are you sure you want to approve this event?"
+                : "Are you sure you want to reject this event?";
+
+            if (!confirm(confirmationMessage)) {
+                return;
+            }
+
+            const originalText = button.textContent;
+
+            button.disabled = true;
+            button.textContent = "Processing...";
+
+            try {
+
+                const response = await fetch(
+                    `/api/admin/events/${eventId}/approval`,
+                    {
+                        method: "PATCH",
+                        credentials: "same-origin",
+                        headers: {
+                            "Content-Type": "application/json"
+                        },
+                        body: JSON.stringify({
+                            approval_status: approvalStatus
+                        })
+                    }
+                );
+
+                const data = await response.json();
+
+                if (!response.ok || !data.success) {
+                    throw new Error(
+                        data.message || "Unable to update event approval."
+                    );
+                }
+
+                alert(
+                    data.message ||
+                    `Event ${approvalStatus} successfully.`
+                );
+
+                await loadAdminEvents(
+                    eventSearch ? eventSearch.value.trim() : ""
+                );
+
+                await loadAdminOverview();
+
+                await loadAdminAnalytics();
+
+            } catch (error) {
+
+                console.error("Event approval error:", error);
+
+                alert(
+                    error.message ||
+                    "Something went wrong while updating this event."
+                );
+
+                button.disabled = false;
+                button.textContent = originalText;
+            }
+
+            return;
+        }
+
+
+        // VIEW EVENT DETAILS
 
         if (viewButton) {
-            const selectedEvent = adminEventsCache.get(Number(viewButton.dataset.eventId));
+
+            const selectedEvent = adminEventsCache.get(
+                Number(viewButton.dataset.eventId)
+            );
 
             if (!selectedEvent) {
-                alert("Event information could not be found. Please refresh the list.");
+                alert(
+                    "Event information could not be found. Please refresh the list."
+                );
                 return;
             }
 
             const price = Number(selectedEvent.price || 0);
+
             const details = [
                 `Event: ${selectedEvent.name || "Not specified"}`,
                 `Category: ${selectedEvent.category || "Not specified"}`,
@@ -884,18 +679,28 @@ if (adminEventsTableBody) {
                 `Ticket Price: ${price === 0 ? "Free" : formatAdminCurrency(price)}`,
                 `Tickets Sold: ${Number(selectedEvent.tickets_sold || 0).toLocaleString()}`,
                 `Remaining Tickets: ${Number(selectedEvent.quantity || 0).toLocaleString()}`,
+                `Approval Status: ${selectedEvent.approval_status || "approved"}`,
                 `Created: ${formatAdminDate(selectedEvent.created_at)}`
             ];
 
             alert(details.join("\n\n"));
+
             return;
         }
 
-        if (deleteButton) {
-            const eventId = Number(deleteButton.dataset.eventId);
-            const eventName = deleteButton.dataset.eventName || "this event";
 
-            if (!confirm(`Are you sure you want to delete "${eventName}"?\n\nThis action cannot be undone.`)) {
+        // DELETE EVENT
+
+        if (deleteButton) {
+
+            const eventId = Number(deleteButton.dataset.eventId);
+
+            const eventName =
+                deleteButton.dataset.eventName || "this event";
+
+            if (!confirm(
+                `Are you sure you want to delete "${eventName}"?\n\nThis action cannot be undone.`
+            )) {
                 return;
             }
 
@@ -903,27 +708,44 @@ if (adminEventsTableBody) {
             deleteButton.textContent = "Deleting...";
 
             try {
-                const response = await fetch(`/api/admin/events/${eventId}`, {
-                    method: "DELETE",
-                    credentials: "same-origin"
-                });
+
+                const response = await fetch(
+                    `/api/admin/events/${eventId}`,
+                    {
+                        method: "DELETE",
+                        credentials: "same-origin"
+                    }
+                );
+
                 const data = await response.json();
 
                 if (!response.ok || !data.success) {
-                    throw new Error(data.message || "Unable to delete this event.");
+                    throw new Error(
+                        data.message || "Unable to delete this event."
+                    );
                 }
 
                 alert(data.message || "Event deleted successfully.");
-                await loadAdminEvents(eventSearch ? eventSearch.value.trim() : "");
+
+                await loadAdminEvents(
+                    eventSearch ? eventSearch.value.trim() : ""
+                );
+
                 await loadAdminOverview();
+
                 await loadAdminAnalytics();
+
             } catch (error) {
+
                 console.error("Admin event deletion error:", error);
+
                 alert(error.message || "Unable to delete this event.");
+
                 deleteButton.disabled = false;
                 deleteButton.textContent = "Delete";
             }
         }
+
     });
 }
 
@@ -1207,6 +1029,8 @@ if (paymentSearch) {
         }
     });
 }
+
+
 // =====================================
 // ANALYTICS: MONTH FORMATTING
 // =====================================
@@ -1342,8 +1166,6 @@ async function loadAdminAnalytics() {
 
         const analytics = data.analytics;
 
-        // SUMMARY CARDS
-
         if (revenueElement) {
             revenueElement.textContent =
                 formatAdminCurrency(analytics.totalRevenue);
@@ -1359,8 +1181,6 @@ async function loadAdminAnalytics() {
                 Number(analytics.completedBookings || 0).toLocaleString();
         }
 
-        // MONTHLY REVENUE CHART
-
         renderAnalyticsChart(
             "analyticsMonthlyRevenueChart",
             analytics.monthlyRevenue,
@@ -1368,16 +1188,12 @@ async function loadAdminAnalytics() {
             "revenue"
         );
 
-        // MONTHLY TICKET SALES CHART
-
         renderAnalyticsChart(
             "analyticsTicketSalesChart",
             analytics.monthlyRevenue,
             "tickets_sold",
             "tickets"
         );
-
-        // TOP PERFORMING EVENTS
 
         if (topEventsBody) {
 
@@ -1447,6 +1263,8 @@ async function loadAdminAnalytics() {
         }
     }
 }
+
+
 // =====================================
 // SIDEBAR TOGGLE AND CLOSE BEHAVIOUR
 // =====================================
@@ -1526,11 +1344,6 @@ adminNavLinks.forEach(link => {
 
         const target = link.getAttribute("href");
 
-        if (target === "#overview") {
-            loadAdminOverview();
-            loadAdminActivity();
-        }
-
         if (target === "#users") {
             loadAdminUsers(
                 userSearch ? userSearch.value.trim() : ""
@@ -1606,7 +1419,11 @@ if (adminLogoutButton) {
 // =====================================
 
 if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", verifyAdminAccess, { once: true });
+    document.addEventListener(
+        "DOMContentLoaded",
+        verifyAdminAccess,
+        { once: true }
+    );
 } else {
     verifyAdminAccess();
 }

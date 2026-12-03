@@ -15,7 +15,9 @@
        /* =====================================
    MY BOOKINGS NAVBAR
 ===================================== */
-
+body {
+    padding-top: 85px;
+}
 .bookings-navbar {
     width: 100%;
     min-height: 85px;
@@ -25,7 +27,11 @@
     justify-content: space-between;
     align-items: center;
 
-    position: relative;
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 9999;
+
     overflow: hidden;
 
     background:

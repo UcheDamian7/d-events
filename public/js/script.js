@@ -370,6 +370,52 @@ async function loadEventDetails() {
 
                     </div>
 
+                    <div class="event-info-item organizer-contact-item">
+
+                        <img
+                            src="/icons/telephone.png"
+                            alt="Organiser"
+                            class="event-info-icon"
+                            style="width:18px;height:18px;object-fit:contain;display:inline-block;vertical-align:middle;flex-shrink:0;"
+                        >
+
+                        <div>
+
+                            <small>Organiser Phone Number</small>
+
+                            <strong>
+                                <a href="tel:${encodeURIComponent(selectedEvent.organizer_phone || '')}">
+                                    ${selectedEvent.organizer_phone || 'Not provided'}
+                                </a>
+                            </strong>
+
+                        </div>
+
+                    </div>
+
+                    <div class="event-info-item organizer-contact-item">
+
+                        <img
+                            src="/icons/email.png"
+                            alt="Email"
+                            class="event-info-icon"
+                            style="width:18px;height:18px;object-fit:contain;display:inline-block;vertical-align:middle;flex-shrink:0;"
+                        >
+
+                        <div>
+
+                            <small>Organiser Email Address</small>
+
+                            <strong>
+                                <a href="mailto:${encodeURIComponent(selectedEvent.organizer_email || '')}">
+                                    ${selectedEvent.organizer_email || 'Not provided'}
+                                </a>
+                            </strong>
+
+                        </div>
+
+                    </div>
+
                     <div class="event-info-item">
 
                         <span>
@@ -863,6 +909,9 @@ if (createEventForm) {
         const time = document.getElementById("eventTime").value;
 
         const location = document.getElementById("eventLocation").value.trim();
+        const organizerPhone = document.getElementById("organizerPhone").value.trim();
+
+        const organizerEmail = document.getElementById("organizerEmail").value.trim();
 
         const price = Number(document.getElementById("ticketPrice").value);
 
@@ -917,21 +966,17 @@ if (createEventForm) {
             const newEvent = {
 
                 name,
-
                 category,
-
                 description,
-
                 date: formattedDate,
-
                 time,
-
                 location,
 
+                organizerPhone,
+                organizerEmail,
+
                 price,
-
                 quantity,
-
                 image: reader.result
 
             };
@@ -980,7 +1025,7 @@ if (createEventForm) {
 
                 }
 
-                alert("Congratulations! Your event has been published successfully.");
+                alert("Event submitted successfully! Your event is now awaiting admin approval. It will become visible to the public once approved.");
 
                 createEventForm.reset();
 
@@ -2018,3 +2063,33 @@ if (heroSlides.length > 0) {
     startHeroSlider();
 
 }
+// =====================================
+// FAQ ACCORDION
+// =====================================
+
+const faqItems = document.querySelectorAll(".faq-item");
+
+faqItems.forEach((item) => {
+
+    const question = item.querySelector(".faq-question");
+
+    question.addEventListener("click", () => {
+
+        const isOpen = item.classList.contains("active");
+
+        // Close all FAQ items
+        faqItems.forEach((faq) => {
+            faq.classList.remove("active");
+            faq.querySelector(".faq-question")
+                .setAttribute("aria-expanded", "false");
+        });
+
+        // Open selected item if it was previously closed
+        if (!isOpen) {
+            item.classList.add("active");
+            question.setAttribute("aria-expanded", "true");
+        }
+
+    });
+
+});
